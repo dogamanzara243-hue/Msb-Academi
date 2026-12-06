@@ -1,293 +1,480 @@
 // =========================================================
-// 4. DEĞERLENDİRME SINAVI, SERTİFİKA / KATILIM BELGESİ VE QR DOĞRULAMA
+// MSB-ACADEMI | 4. SINAV, BELGE ÜRETİMİ & QR DOĞRULAMA
 // =========================================================
 
+let activeQuizCourse = null;
 let activeQuizQuestions = [];
-let activeCertificateData = null;
 
-function formatCertIdLabel(rawId) {
+function formatIdentityLabel(rawId) {
   const clean = normalizeSicil(rawId || '');
   if (!clean) return '-';
   return /^\d{11}$/.test(clean) ? `T.C. No: ${clean}` : `Sicil No: ${clean}`;
 }
 
-function formatCertAudienceLabel(courseObj) {
-  const type = courseObj?.audience_type || 'all';
-  if (type === 'corporate') return 'Kurumsal Eğitim (Sadece Sicil)';
-  if (type === 'civil') return 'Sivil Eğitim (Sadece T.C.)';
-  return 'Herkese Açık Eğitim (Sicil + T.C.)';
+function formatAudienceLabel(courseObj) {
+  const t = courseObj?.audience_type || 'all';
+  if (t === 'civil') return 'Sivil Eğitim (Sadece T.C.)';
+  if (t === 'corporate') return 'Kurumsal Eğitim (Sadece Sicil)';
+  return 'Herkese Açık Eğitim';
 }
 
-async function openQuizModal() {
-  if (!sb || !student || !currentCourse) return;
-  if (typeof canStudentAccessCourse === 'function' && !canStudentAccessCourse(currentCourse, student)) {
-    return showToast(
-      (typeof getCourseRestrictionMessage === 'function' && getCourseRestrictionMessage(currentCourse, student)) ||
-      'Bu eğitimin sınavına erişim yetkiniz yok.',
-      true
-    );
-  }
+function generateCertificateNo() {
+  const yr = new Date().getFullYear();
+  const rnd = Math.floor(100000 + Math.random() * 900000);
+  return `MSB-${yr}-${rnd}`;
+}
 
-  const doneIds = getCompletedLessonIds();
-  if (!currentLessons.length || doneIds.length < currentLessons.length) {
-    return showToast('Sınava girebilmek için önce tüm dersleri tamamlamalısınız.', true);
-  }
-
-  const attemptsUsed = Number(currentProgress?.quiz_attempts || 0);
-  const maxAttempts = Number(currentCourse.max_quiz_attempts || 3);
-  if (attemptsUsed >= maxAttempts) {
-    return showToast('Sınav hakkınız dolmuştur.', true);
-  }
-
-  const { data, error } = await sb
-    .from('quiz_questions')
-    .select('*')
-    .eq('course_id', currentCourse.id)
-    .order('created_at', { ascending: true });
-
-  if (error) {
-    return showToast('Sorular yüklenemedi: ' + error.message, true);
-  }
-
-  activeQuizQuestions = data || [];
-  if (!activeQuizQuestions.length) {
-    return showToast('Bu kurs için henüz sınav sorusu eklenmemiş.', true);
-  }
-
-  const formEl = document.getElementById('quiz-form');
-  if (!formEl) return;
-
-  formEl.innerHTML = activeQuizQuestions.map((q, idx) => {
-    const opts = q.options || {};
-    return `
-      <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2.5">
-        <div class="font-bold text-sm text-slate-900">${idx + 1}. ${escapeHtml(q.question)}</div>
-        <div class="space-y-1.5 text-sm">
-          ${['A', 'B', 'C', 'D'].map(letter => `
-            <label class="flex items-center gap-2.5 p-2 rounded-lg bg-white border border-slate-200 cursor-pointer hover:border-blue-400">
-              <input type="radio" name="q_${escapeHtml(q.id)}" value="${letter}" required />
-              <span class="font-bold text-blue-950">${letter})</span>
-              <span class="text-slate-800">${escapeHtml(opts[letter] || '')}</span>
-            </label>
-          `).join('')}
-        </div>
-      </div>
-    `;
-  }).join('');
-
-  document.getElementById('quiz-modal')?.classList.remove('hidden');
+function buildVerifyUrl(certNo) {
+  const base = PORTAL_BASE_URL.endsWith('/') ? PORTAL_BASE_URL : `${PORTAL_BASE_URL}/`;
+  return `${base}?cert=${encodeURIComponent(certNo)}`;
 }
 
 function closeQuizModal() {
-  document.getElementById('quiz-modal')?.classList.add('hidden');
+  const modal = document.getElementById('quiz-modal');
+  if (!modal) return;
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+  activeQuizCourse = null;
+  activeQuizQuestions = [];
+}
+
+async function openQuizModal(courseId) {
+  if (!student || !student.sicil_no) {
+    showToast('Sınava girmek için önce Kullanıcı Girişi yapmalısınız.', true);
+    openStudentModal();
+    return;
+  }
+
+  const course = (courses || []).find(c => c.id === courseId) || currentCourse;
+  if (!course) return;
+
+  const access = typeof canAccessCourse === 'function'
+    ? canAccessCourse(course)
+    : { allowed: true, reason: '' };
+
+  if (!access.allowed) {
+    showToast(access.reason || 'Bu sınava erişim yetkiniz bulunmuyor.', true);
+    return;
+  }
+
+  let progress = currentProgress;
+  if (sb) {
+    const { data } = await sb
+      .from('user_progress')
+      .select('*')
+      .eq('sicil_no', student.sicil_no)
+      .eq('course_id', course.id)
+      .maybeSingle();
+    progress = data || progress;
+  }
+
+  let lessons = currentLessons;
+  if (sb && (!lessons || !lessons.length || currentCourse?.id !== course.id)) {
+    const { data } = await sb
+      .from('lessons')
+      .select('*')
+      .eq('course_id', course.id)
+      .order('order_no', { ascending: true });
+    lessons = data || [];
+  }
+
+  const completedIds = Array.isArray(progress?.completed_lessons) ? progress.completed_lessons : [];
+  if (!lessons.length || completedIds.length < lessons.length) {
+    showToast('Sınava girebilmek için kursun tüm derslerini tamamlamalısınız.', true);
+    return;
+  }
+
+  const maxAttempts = Number(course.max_attempts || 3);
+  const attemptsUsed = Number(progress?.attempts_used || 0);
+  if (attemptsUsed >= maxAttempts && !progress?.passed) {
+    showToast(`Sınav hakkınız (${maxAttempts}) dolmuştur. Yönetici ile iletişime geçin.`, true);
+    return;
+  }
+
+  let questions = [];
+  if (sb) {
+    const { data, error } = await sb
+      .from('quiz_questions')
+      .select('*')
+      .eq('course_id', course.id)
+      .order('created_at', { ascending: true });
+    if (error) {
+      showToast('Sınav soruları yüklenemedi: ' + error.message, true);
+      return;
+    }
+    questions = data || [];
+  }
+
+  if (!questions.length) {
+    showToast('Bu eğitim için henüz sınav sorusu tanımlanmamış.', true);
+    return;
+  }
+
+  activeQuizCourse = course;
+  activeQuizQuestions = questions;
+  currentProgress = progress;
+
+  const body = document.getElementById('quiz-modal-body');
+  if (!body) return;
+
+  body.innerHTML = `
+    <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200">
+      <div>
+        <div class="text-xs font-bold uppercase text-emerald-700">Değerlendirme Sınavı</div>
+        <h3 class="font-extrabold text-lg text-slate-900">${escapeHtml(course.title)}</h3>
+      </div>
+      <button type="button" onclick="closeQuizModal()" class="text-slate-400 hover:text-slate-700">
+        <i class="fa-solid fa-xmark text-lg"></i>
+      </button>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs bg-slate-50 border border-slate-200 rounded-xl p-3">
+      <span>Geçme Notu: <strong>%${course.passing_score || 70}</strong></span>
+      <span>Kullanılan Hak: <strong>${attemptsUsed} / ${maxAttempts}</strong></span>
+      <span>Soru Sayısı: <strong>${questions.length}</strong></span>
+    </div>
+
+    <form id="quiz-submit-form" onsubmit="submitQuiz(event)" class="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
+      ${questions.map((q, idx) => `
+        <div class="p-4 rounded-xl border border-slate-200 bg-white space-y-2.5">
+          <div class="font-bold text-sm text-slate-900">${idx + 1}. ${escapeHtml(q.question_text)}</div>
+          <div class="space-y-1.5 text-xs sm:text-sm">
+            ${['A', 'B', 'C', 'D'].map(opt => {
+              const colKey = `option_${opt.toLowerCase()}`;
+              return `
+                <label class="flex items-center gap-2.5 p-2 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer">
+                  <input type="radio" name="q_${q.id}" value="${opt}" required class="accent-blue-900" />
+                  <span class="font-bold text-slate-700">${opt})</span>
+                  <span class="text-slate-800">${escapeHtml(q[colKey] || '')}</span>
+                </label>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `).join('')}
+
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button type="button" onclick="closeQuizModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold">
+          Vazgeç
+        </button>
+        <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-bold">
+          Sınavı Bitir ve Değerlendir
+        </button>
+      </div>
+    </form>
+  `;
+
+  const modal = document.getElementById('quiz-modal');
+  modal?.classList.remove('hidden');
+  modal?.classList.add('flex');
 }
 
 async function submitQuiz(e) {
   e.preventDefault();
-  if (!sb || !student || !currentCourse || !activeQuizQuestions.length) return;
-  if (typeof canStudentAccessCourse === 'function' && !canStudentAccessCourse(currentCourse, student)) {
-    closeQuizModal();
-    return showToast(
-      (typeof getCourseRestrictionMessage === 'function' && getCourseRestrictionMessage(currentCourse, student)) ||
-      'Bu eğitime erişim yetkiniz yok.',
-      true
-    );
-  }
+  if (!activeQuizCourse || !activeQuizQuestions.length || !student?.sicil_no) return;
 
   let correctCount = 0;
   for (const q of activeQuizQuestions) {
-    const selected = document.querySelector(`input[name="q_${CSS.escape(q.id)}"]:checked`)?.value;
-    if (selected && selected === q.correct_option) {
-      correctCount++;
+    const chosen = document.querySelector(`input[name="q_${q.id}"]:checked`)?.value || '';
+    if (chosen === q.correct_option) {
+      correctCount += 1;
     }
   }
 
   const score = Math.round((correctCount / activeQuizQuestions.length) * 100);
-  const passScore = Number(currentCourse.pass_score || 70);
+  const passScore = Number(activeQuizCourse.passing_score || 70);
   const passed = score >= passScore;
-  const nextAttempts = Number(currentProgress?.quiz_attempts || 0) + 1;
-  const cleanSicil = normalizeSicil(student.sicil_no);
-  const displayName = formatDisplayName(student);
+  const nextAttempts = Number(currentProgress?.attempts_used || 0) + 1;
 
   const progressPayload = {
-    sicil_no: cleanSicil,
-    full_name: displayName,
-    email: student.email || null,
-    phone: student.phone || null,
-    bio: student.bio || null,
-    course_id: currentCourse.id,
-    completed_lesson_ids: getCompletedLessonIds(),
-    daily_date: currentProgress?.daily_date || todayISO(),
-    daily_completed_count: Number(currentProgress?.daily_completed_count || 0),
-    quiz_score: score,
-    quiz_attempts: nextAttempts,
-    passed,
+    sicil_no: student.sicil_no,
+    full_name: student.full_name || '',
+    rank: student.rank || '',
+    user_type: student.user_type || 'corporate',
+    email: student.email || '',
+    phone: student.phone || '',
+    bio: student.bio || '',
+    course_id: activeQuizCourse.id,
+    completed_lessons: Array.isArray(currentProgress?.completed_lessons) ? currentProgress.completed_lessons : [],
+    daily_completed: (currentProgress?.daily_completed && typeof currentProgress.daily_completed === 'object')
+      ? currentProgress.daily_completed
+      : {},
+    attempts_used: nextAttempts,
+    last_score: score,
+    passed: Boolean(currentProgress?.passed || passed),
+    completed_at: currentProgress?.completed_at || new Date().toISOString(),
     updated_at: new Date().toISOString()
   };
 
-  const { data: progSaved, error: progErr } = await sb
-    .from('user_progress')
-    .upsert(progressPayload, { onConflict: 'sicil_no,course_id' })
-    .select()
-    .maybeSingle();
+  if (sb) {
+    const { data, error } = await sb
+      .from('user_progress')
+      .upsert(progressPayload, { onConflict: 'sicil_no,course_id' })
+      .select()
+      .maybeSingle();
 
-  if (progErr) {
-    return showToast('Sınav sonucu kaydedilemedi: ' + progErr.message, true);
+    if (error) {
+      showToast('Sınav sonucu kaydedilemedi: ' + error.message, true);
+      return;
+    }
+    currentProgress = data || progressPayload;
+  } else {
+    currentProgress = progressPayload;
   }
 
-  currentProgress = progSaved || progressPayload;
+  const finishedCourse = activeQuizCourse;
   closeQuizModal();
-  renderCourseDetail();
 
   if (!passed) {
-    return showToast(`Sınav puanınız: ${score}. Geçme notu (${passScore}) altında kaldınız.`, true);
+    showToast(`Puanınız: %${score} (Geçme notu: %${passScore}). Tekrar deneyebilirsiniz.`, true);
+    if (currentCourse?.id === finishedCourse.id && typeof selectCourse === 'function') {
+      await selectCourse(finishedCourse.id);
+    }
+    return;
   }
 
-  const certNo = `MSA/${new Date().getFullYear()}-${Math.floor(10000000 + Math.random() * 90000000)}`;
-  const docType = currentCourse.doc_type || 'Eğitim Sertifikası';
-  const certPayload = {
-    cert_no: certNo,
-    sicil_no: cleanSicil,
-    full_name: displayName,
-    course_id: currentCourse.id,
-    course_title: currentCourse.title,
-    doc_type: docType,
-    score,
-    issued_at: new Date().toISOString()
-  };
+  let certRecord = null;
+  if (sb) {
+    const { data: existingCert } = await sb
+      .from('certificates')
+      .select('*')
+      .eq('sicil_no', student.sicil_no)
+      .eq('course_id', finishedCourse.id)
+      .maybeSingle();
 
-  const { data: certSaved, error: certErr } = await sb
+    if (existingCert) {
+      certRecord = existingCert;
+    } else {
+      const certPayload = {
+        cert_no: generateCertificateNo(),
+        sicil_no: student.sicil_no,
+        full_name: student.full_name || '',
+        rank: student.rank || '',
+        course_id: finishedCourse.id,
+        course_title: finishedCourse.title,
+        certificate_type: finishedCourse.certificate_type || 'Eğitim Sertifikası',
+        score,
+        validity_period: finishedCourse.validity_period || 'Süresiz',
+        is_valid: true
+      };
+
+      const { data: inserted, error: certErr } = await sb
+        .from('certificates')
+        .insert([certPayload])
+        .select()
+        .maybeSingle();
+
+      if (certErr) {
+        showToast('Belge kaydı oluşturulamadı: ' + certErr.message, true);
+        return;
+      }
+      certRecord = inserted || certPayload;
+    }
+  }
+
+  showToast(`Tebrikler! Sınavı %${score} puanla geçtiniz ve belgeniz oluşturuldu.`);
+
+  if (currentCourse?.id === finishedCourse.id && typeof selectCourse === 'function') {
+    await selectCourse(finishedCourse.id);
+  }
+
+  if (certRecord) {
+    openCertificateModal(certRecord, finishedCourse);
+  }
+}
+
+async function openCourseCertificate(courseId) {
+  if (!student || !student.sicil_no) {
+    showToast('Belgeyi görüntülemek için önce Kullanıcı Girişi yapmalısınız.', true);
+    openStudentModal();
+    return;
+  }
+
+  const course = (courses || []).find(c => c.id === courseId) || currentCourse;
+  if (!sb) return;
+
+  const { data: cert, error } = await sb
     .from('certificates')
-    .upsert(certPayload, { onConflict: 'sicil_no,course_id' })
-    .select()
+    .select('*')
+    .eq('sicil_no', student.sicil_no)
+    .eq('course_id', courseId)
     .maybeSingle();
 
-  if (certErr) {
-    return showToast('Belge oluşturulamadı: ' + certErr.message, true);
+  if (error || !cert) {
+    showToast('Bu eğitim için düzenlenmiş belge bulunamadı.', true);
+    return;
   }
 
-  showToast(`Tebrikler! ${score} puan ile geçtiniz. ${docType} oluşturuldu.`);
-  openCertificateView(certSaved || certPayload, currentCourse);
+  openCertificateModal(cert, course);
 }
 
-function openCertificateForCurrentCourse() {
-  if (!currentCourse || !student) return;
-  openCertificateView({
-    cert_no: `MSA/${new Date().getFullYear()}-KAYITLI`,
-    sicil_no: normalizeSicil(student.sicil_no),
-    full_name: formatDisplayName(student),
-    course_id: currentCourse.id,
-    course_title: currentCourse.title,
-    doc_type: currentCourse.doc_type || 'Eğitim Sertifikası',
-    score: currentProgress?.quiz_score || 100,
-    issued_at: currentProgress?.updated_at || new Date().toISOString()
-  }, currentCourse);
+function closeCertificateModal() {
+  const modal = document.getElementById('certificate-modal');
+  if (!modal) return;
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
 }
 
-function openCertificateView(certObj, courseObj = null) {
-  const course = courseObj || courses.find(c => c.id === certObj.course_id) || currentCourse || {};
-  activeCertificateData = { cert: certObj, course };
-
-  const docType = certObj.doc_type || course.doc_type || 'Eğitim Sertifikası';
-  const heading = (course.cert_heading || '').trim() || docType.toLocaleUpperCase('tr-TR');
-  const issueDate = certObj.issued_at
-    ? new Date(certObj.issued_at).toLocaleDateString('tr-TR')
-    : new Date().toLocaleDateString('tr-TR');
-  const fullName = certObj.full_name || formatDisplayName(student) || 'Katılımcı';
-  const idLabel = formatCertIdLabel(certObj.sicil_no || student?.sicil_no);
-  const audienceLabel = formatCertAudienceLabel(course);
-  const courseTitle = certObj.course_title || course.title || 'Eğitim Programı';
-
-  document.getElementById('cert-modal-header-title').textContent = `${docType} — ${courseTitle}`;
-  document.getElementById('cert-org-top-val').textContent = course.org_top_title || 'Ms-Academia';
-  document.getElementById('cert-org-sub-val').textContent = course.org_sub_title || 'EĞİTİM VE BELGELENDİRME MERKEZİ';
-  document.getElementById('cert-no-val').textContent = certObj.cert_no || '-';
-  document.getElementById('cert-sicil-val').textContent = idLabel;
-  document.getElementById('cert-issue-val').textContent = issueDate;
-  document.getElementById('cert-validity-val').textContent = course.validity_period || '3 Yıl';
-  document.getElementById('cert-doc-heading').textContent = heading;
-  document.getElementById('cert-name-val').textContent = fullName;
-
-  let statement = '';
-  if ((course.cert_body_template || '').trim()) {
-    statement = course.cert_body_template
-      .replace(/\{TARIH\}/g, issueDate)
-      .replace(/\{EGITIM_ADI\}/g, courseTitle)
-      .replace(/\{AD_SOYAD\}/g, fullName)
-      .replace(/\{ERISIM_TURU\}/g, audienceLabel)
-      .replace(/\{KIMLIK_NO\}/g, idLabel);
-  } else {
-    statement = `${fullName} (${idLabel}), "${courseTitle}" (${audienceLabel}) eğitim programını ${issueDate} tarihinde başarıyla tamamlayarak ${docType.toLocaleLowerCase('tr-TR')} almaya hak kazanmıştır.`;
+function printCertificateSheet() {
+  const certArea = document.getElementById('printable-cert-area');
+  const portal = document.getElementById('print-portal');
+  if (!certArea || !portal) {
+    window.print();
+    return;
   }
-
-  document.getElementById('cert-statement-text').textContent = statement;
-  document.getElementById('cert-signer-val').textContent = course.signer_name || 'Ms-Academia Yönetimi';
-  document.getElementById('cert-auth-val').textContent = course.authority_title || 'Eğitim Koordinatörlüğü';
-  document.getElementById('cert-qr-code-label').textContent = `${certObj.cert_no || ''} • ${audienceLabel}`;
-
-  const verifyUrl = `${window.location.origin}${window.location.pathname}?cert=${encodeURIComponent(certObj.cert_no || '')}`;
-  const qrImg = document.getElementById('cert-qr-img');
-  if (qrImg) {
-    qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(verifyUrl)}`;
-  }
-
-  document.getElementById('cert-modal')?.classList.remove('hidden');
+  portal.innerHTML = certArea.outerHTML;
+  portal.classList.remove('hidden');
+  window.print();
+  setTimeout(() => {
+    portal.innerHTML = '';
+    portal.classList.add('hidden');
+  }, 400);
 }
 
-function closeCertModal() {
-  document.getElementById('cert-modal')?.classList.add('hidden');
+function openCertificateModal(cert, courseObj = null) {
+  const body = document.getElementById('certificate-modal-body');
+  if (!body || !cert) return;
+
+  const cObj = courseObj || (courses || []).find(c => c.id === cert.course_id) || {};
+  const fullName = formatDisplayName(cert) || cert.full_name || '';
+  const idLabel = formatIdentityLabel(cert.sicil_no);
+  const audienceText = formatAudienceLabel(cObj);
+  const issueDate = formatDateTR(cert.issued_at);
+  const verifyUrl = buildVerifyUrl(cert.cert_no);
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=130x130&data=${encodeURIComponent(verifyUrl)}`;
+
+  const templateText = (cObj.cert_body_template || '').trim();
+  const bodyText = templateText
+    ? templateText
+        .replace(/\{TARIH\}/g, issueDate)
+        .replace(/\{EGITIM_ADI\}/g, cert.course_title || '')
+        .replace(/\{AD_SOYAD\}/g, fullName)
+        .replace(/\{ERISIM_TURU\}/g, audienceText)
+    : `${fullName} (${idLabel}), "${cert.course_title}" (${audienceText}) eğitim programını %${cert.score || 0} başarı puanıyla tamamlayarak bu belgeyi almaya hak kazanmıştır.`;
+
+  const statusBadge = cert.is_valid === false
+    ? '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-800">İPTAL EDİLMİŞ BELGE</span>'
+    : '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800">GEÇERLİ BELGE</span>';
+
+  body.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
+      <div class="flex items-center gap-2">
+        <h3 class="font-extrabold text-base text-slate-900">Belge Görüntüleme</h3>
+        ${statusBadge}
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="printCertificateSheet()" class="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold">
+          <i class="fa-solid fa-print mr-1"></i>Yazdır / PDF
+        </button>
+        <button type="button" onclick="closeCertificateModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold">
+          Kapat
+        </button>
+      </div>
+    </div>
+
+    <div id="printable-cert-area" class="cert-frame">
+      <div class="cert-sheet space-y-6">
+        <div class="flex flex-wrap items-start justify-between gap-4 border-b border-stone-400/50 pb-4">
+          <div class="flex items-center gap-3">
+            ${cObj.cert_image_url
+              ? `<img src="${escapeHtml(cObj.cert_image_url)}" alt="Belge Görseli" class="w-16 h-16 object-contain rounded border border-stone-400/50 bg-white/70 p-1" />`
+              : `<div class="w-12 h-12 rounded-full border-2 border-stone-600 flex items-center justify-center font-extrabold text-sm">MSB</div>`
+            }
+            <div>
+              <div class="text-xs font-extrabold uppercase tracking-wider text-stone-700">${escapeHtml(cObj.org_header || 'Msb-Academi')}</div>
+              <div class="text-[11px] font-semibold text-stone-600">${escapeHtml(cObj.unit_header || 'EĞİTİM VE BELGELENDİRME MERKEZİ')}</div>
+            </div>
+          </div>
+
+          <div class="text-right text-xs space-y-0.5">
+            <div><strong>Belge No:</strong> ${escapeHtml(cert.cert_no)}</div>
+            <div><strong>${escapeHtml(idLabel)}</strong></div>
+            <div><strong>Tarih:</strong> ${escapeHtml(issueDate)}</div>
+            <div><strong>Geçerlilik:</strong> ${escapeHtml(cert.validity_period || 'Süresiz')}</div>
+          </div>
+        </div>
+
+        <div class="text-center space-y-3 py-2">
+          <h2 class="cert-title text-2xl sm:text-3xl font-bold text-stone-900">
+            ${escapeHtml(cObj.cert_title || cert.certificate_type || 'EĞİTİM SERTİFİKASI')}
+          </h2>
+          <div class="text-xl sm:text-2xl font-extrabold text-stone-950">${escapeHtml(fullName)}</div>
+          <p class="text-sm sm:text-base text-stone-800 max-w-2xl mx-auto leading-relaxed">
+            ${escapeHtml(bodyText)}
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-end justify-between gap-4 pt-4 border-t border-stone-400/50 text-xs">
+          <div>
+            <div class="font-extrabold text-stone-900">${escapeHtml(cObj.signer_name || 'Msb-Academi Koordinatörlüğü')}</div>
+            <div class="text-stone-600">${escapeHtml(cObj.signer_title || 'Eğitim Yetkilisi')}</div>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <div class="text-right">
+              <div class="font-bold text-stone-800">QR Doğrulama</div>
+              <div class="text-[11px] text-stone-600 break-all max-w-[180px]">${escapeHtml(verifyUrl)}</div>
+            </div>
+            <img src="${escapeHtml(qrUrl)}" alt="Belge Doğrulama QR Kodu" class="w-20 h-20 rounded border border-stone-500/40 bg-white p-1" />
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const modal = document.getElementById('certificate-modal');
+  modal?.classList.remove('hidden');
+  modal?.classList.add('flex');
 }
 
 async function loadMyCertificates() {
   const box = document.getElementById('my-certs-list');
   if (!box) return;
 
-  if (!student) {
-    box.innerHTML = `
-      <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900">
-        Belgelerinizi görüntülemek için önce <button type="button" onclick="openStudentModal()" class="underline font-bold">Sicil veya T.C. ile giriş yapın</button>.
-      </div>
-    `;
+  if (!student || !student.sicil_no) {
+    box.innerHTML = '<div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900">Belgelerinizi görmek için önce Kullanıcı Girişi yapmalısınız.</div>';
     return;
   }
 
   if (!sb) {
-    box.innerHTML = '<div class="text-slate-500">Supabase bağlantısı yok.</div>';
+    box.innerHTML = '<div class="text-xs text-slate-500">Veritabanı bağlantısı bulunamadı.</div>';
     return;
   }
 
-  const cleanSicil = normalizeSicil(student.sicil_no);
   const { data, error } = await sb
     .from('certificates')
     .select('*')
-    .eq('sicil_no', cleanSicil)
+    .eq('sicil_no', student.sicil_no)
     .order('issued_at', { ascending: false });
 
   if (error) {
-    box.innerHTML = `<div class="text-red-600">Belgeler yüklenemedi: ${escapeHtml(error.message)}</div>`;
+    box.innerHTML = `<div class="text-xs text-rose-700">Belgeler yüklenemedi: ${escapeHtml(error.message)}</div>`;
     return;
   }
 
-  const certs = data || [];
-  if (!certs.length) {
-    box.innerHTML = `<div class="text-slate-500"><strong>${escapeHtml(formatCertIdLabel(cleanSicil))}</strong> adına kayıtlı belge bulunamadı.</div>`;
+  if (!data || !data.length) {
+    box.innerHTML = '<div class="text-xs text-slate-500">Adınıza kayıtlı henüz belge bulunmuyor.</div>';
     return;
   }
 
-  box.innerHTML = certs.map(c => {
-    const courseObj = courses.find(x => x.id === c.course_id) || null;
-    const audienceLabel = formatCertAudienceLabel(courseObj);
-    const idLabel = formatCertIdLabel(c.sicil_no || cleanSicil);
+  box.innerHTML = data.map(cert => {
+    const cObj = (courses || []).find(c => c.id === cert.course_id) || null;
+    const validBadge = cert.is_valid === false
+      ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800">İptal Edilmiş</span>'
+      : '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Geçerli</span>';
+
     return `
-      <div class="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50">
+      <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
         <div class="space-y-1">
-          <div class="font-extrabold text-slate-900">${escapeHtml(c.course_title || 'Eğitim')}</div>
-          <div class="text-xs text-slate-600">
-            ${escapeHtml(c.doc_type || 'Eğitim Sertifikası')} • <span class="font-mono">${escapeHtml(c.cert_no)}</span> • ${escapeHtml(idLabel)}
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-extrabold text-sm text-slate-900">${escapeHtml(cert.course_title)}</span>
+            ${validBadge}
           </div>
-          <div class="text-[11px] font-bold text-blue-900">${escapeHtml(audienceLabel)}</div>
+          <div class="text-xs text-slate-600">
+            Belge No: <strong>${escapeHtml(cert.cert_no)}</strong> • ${escapeHtml(formatIdentityLabel(cert.sicil_no))} • ${escapeHtml(formatAudienceLabel(cObj))} • Tarih: ${escapeHtml(formatDateTR(cert.issued_at))}
+          </div>
         </div>
-        <button type="button" onclick='openCertificateView(${JSON.stringify(c).replace(/'/g, "&#39;")})'
+        <button type="button" onclick="openCourseCertificate('${cert.course_id}')"
           class="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold">
           Görüntüle / Yazdır
         </button>
@@ -296,18 +483,23 @@ async function loadMyCertificates() {
   }).join('');
 }
 
-async function verifyCertificate(e, presetCertNo = null) {
-  if (e) e.preventDefault();
-  const inputEl = document.getElementById('verify-cert-input');
-  const box = document.getElementById('verify-result-box');
-  const certNo = (presetCertNo || inputEl?.value || '').trim().toUpperCase();
-  if (!certNo || !box) return;
+async function verifyCertificate(presetCertNo = '') {
+  const input = document.getElementById('verify-cert-input');
+  const box = document.getElementById('verify-result');
+  const certNo = normalizeSicil(presetCertNo || input?.value || '');
 
-  if (inputEl && !presetCertNo) inputEl.value = certNo;
+  if (input && presetCertNo) {
+    input.value = certNo;
+  }
+
+  if (!box) return;
+  if (!certNo) {
+    box.innerHTML = '<div class="text-xs text-amber-800">Lütfen bir belge numarası girin.</div>';
+    return;
+  }
 
   if (!sb) {
-    box.classList.remove('hidden');
-    box.innerHTML = '<div class="p-4 rounded-xl bg-red-50 text-red-800 text-sm font-semibold">Supabase bağlantısı bulunamadı.</div>';
+    box.innerHTML = '<div class="text-xs text-slate-500">Veritabanı bağlantısı bulunamadı.</div>';
     return;
   }
 
@@ -317,29 +509,27 @@ async function verifyCertificate(e, presetCertNo = null) {
     .eq('cert_no', certNo)
     .maybeSingle();
 
-  box.classList.remove('hidden');
-
   if (error || !data) {
-    box.innerHTML = `
-      <div class="p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm font-semibold">
-        <strong>${escapeHtml(certNo)}</strong> numaralı geçerli bir belge kaydı bulunamadı.
-      </div>
-    `;
+    box.innerHTML = `<div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-800">Belge numarası (${escapeHtml(certNo)}) sistemde bulunamadı.</div>`;
     return;
   }
 
-  const courseObj = courses.find(x => x.id === data.course_id) || null;
-  const audienceLabel = formatCertAudienceLabel(courseObj);
-  const idLabel = formatCertIdLabel(data.sicil_no);
+  const cObj = (courses || []).find(c => c.id === data.course_id) || null;
+  const isValid = data.is_valid !== false;
 
   box.innerHTML = `
-    <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950 text-sm space-y-1.5">
-      <div class="font-extrabold text-emerald-900"><i class="fa-solid fa-circle-check mr-1"></i>Belge Geçerli ve Kayıtlı</div>
-      <div><strong>Belge No:</strong> <span class="font-mono">${escapeHtml(data.cert_no)}</span></div>
-      <div><strong>Katılımcı:</strong> ${escapeHtml(data.full_name || '-')} (${escapeHtml(idLabel)})</div>
-      <div><strong>Eğitim:</strong> ${escapeHtml(data.course_title || '-')} (${escapeHtml(audienceLabel)})</div>
-      <div><strong>Belge Türü:</strong> ${escapeHtml(data.doc_type || 'Eğitim Sertifikası')}</div>
-      <div><strong>Düzenlenme Tarihi:</strong> ${data.issued_at ? new Date(data.issued_at).toLocaleDateString('tr-TR') : '-'}</div>
+    <div class="p-4 rounded-2xl border ${isValid ? 'border-emerald-200 bg-emerald-50/70' : 'border-rose-200 bg-rose-50/70'} space-y-2 text-xs sm:text-sm">
+      <div class="font-extrabold ${isValid ? 'text-emerald-900' : 'text-rose-900'}">
+        ${isValid ? 'Belge Doğrulandı: Geçerli Kayıt' : 'Uyarı: Bu Belge İptal Edilmiştir'}
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-800">
+        <div><strong>Belge No:</strong> ${escapeHtml(data.cert_no)}</div>
+        <div><strong>Katılımcı:</strong> ${escapeHtml(formatDisplayName(data))}</div>
+        <div><strong>Kimlik:</strong> ${escapeHtml(formatIdentityLabel(data.sicil_no))}</div>
+        <div><strong>Eğitim:</strong> ${escapeHtml(data.course_title)}</div>
+        <div><strong>Kapsam:</strong> ${escapeHtml(formatAudienceLabel(cObj))}</div>
+        <div><strong>Veriliş Tarihi:</strong> ${escapeHtml(formatDateTR(data.issued_at))}</div>
+      </div>
     </div>
   `;
       }
