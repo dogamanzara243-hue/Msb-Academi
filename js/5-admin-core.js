@@ -1,647 +1,1090 @@
 // =========================================================
-// 5. YÖNETİCİ PANELİ: GİRİŞ, REKLAM, KATEGORİ, SSS, İZİNLİ SİCİL & KURS/DERS/SORU
+// MSB-ACADEMI | 5. YÖNETİCİ ÇEKİRDEK İŞLEMLERİ
 // =========================================================
 
-let adLayoutSettings = JSON.parse(localStorage.getItem('msa_ad_layout') || 'null') || {
-  top: { cols: 1, size: 'md' },
-  middle: { cols: 1, size: 'md' },
-  bottom: { cols: 1, size: 'md' }
-};
+const ADMIN_PASSCODE = 'msb2026';
+let selectedManageCourseId = '';
 
-let cachedAllowedStudents = [];
-let cachedFaqs = JSON.parse(localStorage.getItem('msa_custom_faqs') || '[]');
-
-function openAdminAccess() {
-  if (adminUnlocked) {
-    navigateView('admin');
-  } else {
-    document.getElementById('adm-pass-input').value = '';
-    document.getElementById('admin-login-modal').classList.remove('hidden');
+function unlockAdminPanel(e) {
+  if (e) e.preventDefault();
+  const pw = (document.getElementById('adm-password')?.value || '').trim();
+  if (pw !== ADMIN_PASSCODE) {
+    showToast('Yönetici şifresi hatalı.', true);
+    return;
   }
+  adminUnlocked = true;
+  renderAdminVisibility();
+  initAdminModules();
+  showToast('Yönetici paneli açıldı.');
 }
 
-function closeAdminLoginModal() {
-  document.getElementById('admin-login-modal').classList.add('hidden');
-}
-
-function verifyAdminPassword(e) {
-  e.preventDefault();
-  const pass = document.getElementById('adm-pass-input').value;
-  if (pass === DEFAULT_ADMIN_PASS) {
-    adminUnlocked = true;
-    sessionStorage.setItem('msa_admin_ok', '1');
-    closeAdminLoginModal();
-    navigateView('admin');
-    showToast('Yönetici paneli açıldı.');
-  } else {
-    showToast('Hatalı yönetici şifresi.', true);
-  }
-}
-
-function lockAdmin() {
+function lockAdminPanel() {
   adminUnlocked = false;
-  sessionStorage.removeItem('msa_admin_ok');
-  navigateView('home');
+  const pwInput = document.getElementById('adm-password');
+  if (pwInput) pwInput.value = '';
+  renderAdminVisibility();
   showToast('Yönetici paneli kilitlendi.');
 }
 
-function syncAdLayoutControls() {
-  ['top', 'middle', 'bottom'].forEach(pos => {
-    const colsEl = document.getElementById(`adm-ad-cols-${pos}`);
-    const sizeEl = document.getElementById(`adm-ad-size-${pos}`);
-    if (colsEl) colsEl.value = String(adLayoutSettings[pos]?.cols || 1);
-    if (sizeEl) sizeEl.value = String(adLayoutSettings[pos]?.size || 'md');
-  });
+function renderAdminVisibility() {
+  const lockBox = document.getElementById('admin-lock-box');
+  const workspace = document.getElementById('admin-workspace');
+  if (!lockBox || !workspace) return;
+
+  if (adminUnlocked) {
+    lockBox.classList.add('hidden');
+    workspace.classList.remove('hidden');
+  } else {
+    lockBox.classList.remove('hidden');
+    workspace.classList.add('hidden');
+  }
 }
 
-function saveAdLayoutSettings() {
-  ['top', 'middle', 'bottom'].forEach(pos => {
-    const cols = Number(document.getElementById(`adm-ad-cols-${pos}`)?.value || 1);
-    const size = document.getElementById(`adm-ad-size-${pos}`)?.value || 'md';
-    adLayoutSettings[pos] = { cols, size };
-  });
-  localStorage.setItem('msa_ad_layout', JSON.stringify(adLayoutSettings));
-  loadPublicAds();
-  showToast('Reklam yerleşim ve boyut ayarları uygulandı.');
+function initAdminModules() {
+  renderAdminApprovalBox();
+  renderAdminCategoriesBox();
+  renderAdminAllowlistBox();
+  renderAdminNewCourseBox();
+  renderAdminNewLessonBox();
+  renderAdminQuizBox();
+  renderAdminManageBox();
+  renderAdminFaqBox();
+  renderAdminFeaturedBox();
+
+  if (typeof initAdminReportsModules === 'function') {
+    initAdminReportsModules();
+  }
 }
 
-function getAdGridClass(cols) {
-  if (Number(cols) === 3) return 'grid-cols-1 md:grid-cols-3';
-  if (Number(cols) === 2) return 'grid-cols-1 md:grid-cols-2';
-  return 'grid-cols-1';
-}
+function populateCourseSelects() {
+  const selects = document.querySelectorAll('.admin-course-select');
+  const optionsHtml = (courses || []).map(c =>
+    `<option value="${c.id}" ${c.id === selectedManageCourseId ? 'selected' : ''}>${escapeHtml(c.title)}</option>`
+  ).join('');
 
-function getAdImageClass(size) {
-  if (size === 'sm') return 'w-full max-h-32 object-cover rounded-xl';
-  if (size === 'lg') return 'w-full max-h-72 object-cover rounded-xl';
-  return 'w-full max-h-48 object-cover rounded-xl';
-}
-
-async function loadPublicAds() {
-  if (!sb) return;
-  const { data } = await sb.from('ads').select('*').order('created_at', { ascending: false });
-  const list = data || [];
-  ['top', 'middle', 'bottom'].forEach(pos => {
-    const slot = document.getElementById(`ad-slot-${pos}`);
-    if (!slot) return;
-    const items = list.filter(a => a.position === pos);
-    if (!items.length) {
-      slot.classList.add('hidden');
-      slot.innerHTML = '';
-      return;
+  selects.forEach(sel => {
+    const prev = sel.value || selectedManageCourseId;
+    sel.innerHTML = optionsHtml || '<option value="">Kayıtlı kurs yok</option>';
+    if (prev && (courses || []).some(c => c.id === prev)) {
+      sel.value = prev;
+    } else if ((courses || []).length) {
+      sel.value = courses[0].id;
     }
-    const cfg = adLayoutSettings[pos] || { cols: 1, size: 'md' };
-    const gridClass = getAdGridClass(cfg.cols);
-    const imgClass = getAdImageClass(cfg.size);
-    slot.classList.remove('hidden');
-    slot.innerHTML = `<div class="grid ${gridClass} gap-3">` + items.map(a => `
-      <a href="${escapeHtml(a.target_url || '#')}" ${a.target_url ? 'target="_blank" rel="noopener"' : ''}
-         class="block bg-white border border-slate-200 rounded-2xl p-3 shadow-sm hover:border-blue-300 transition">
-        <img src="${escapeHtml(a.image_url)}" alt="${escapeHtml(a.title || 'Duyuru')}" class="${imgClass}" />
-        ${a.title ? `<div class="text-xs font-bold text-slate-700 mt-2">${escapeHtml(a.title)}</div>` : ''}
-      </a>
-    `).join('') + `</div>`;
   });
+
+  if (!selectedManageCourseId && (courses || []).length) {
+    selectedManageCourseId = courses[0].id;
+  }
 }
 
-async function loadAdsAdmin() {
-  if (!sb) return;
-  const { data } = await sb.from('ads').select('*').order('created_at', { ascending: false });
-  const list = data || [];
-  const badge = document.getElementById('admin-ads-count-badge');
-  if (badge) badge.textContent = `${list.length} Reklam`;
-  const box = document.getElementById('admin-ads-list');
-  if (!box) return;
-  if (!list.length) {
-    box.innerHTML = '<div class="text-slate-500">Henüz reklam/duyuru eklenmemiş.</div>';
+// 2. T.C. / SİCİL EKLEME VE ONAYLAMA
+function renderAdminApprovalBox() {
+  const mount = document.getElementById('adm-approval-mount');
+  if (!mount) return;
+
+  mount.innerHTML = `
+    <form onsubmit="quickApproveIdentity(event)" class="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs sm:text-sm">
+      <input id="app-sicil" type="text" required placeholder="T.C. No (11 hane) veya Sicil No *"
+        class="px-3.5 py-2.5 rounded-xl border border-slate-300 uppercase" />
+      <input id="app-fullname" type="text" required placeholder="Ad Soyad *"
+        class="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+      <input id="app-rank" type="text" placeholder="Rütbe / Unvan / Sivil"
+        class="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+      <button type="submit" class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold">
+        T.C. / Sicil Ekle ve Onayla
+      </button>
+    </form>
+  `;
+}
+
+async function addOrApproveIdentityRecord({ sicilNo, fullName, rank = '', userType = '', email = '', phone = '', bio = '' }) {
+  const cleanSicil = normalizeSicil(sicilNo);
+  const cleanName = String(fullName || '').trim();
+  if (!cleanSicil || !cleanName) {
+    return { ok: false, message: 'T.C./Sicil ve Ad Soyad gereklidir.' };
+  }
+
+  const digits = cleanSicil.replace(/\D/g, '');
+  if (digits.length === 11 && !isValidTcKimlik(digits)) {
+    return { ok: false, message: `Geçersiz 11 haneli T.C. No: ${cleanSicil}` };
+  }
+
+  const inferredType = userType || (digits.length === 11 ? 'civil' : 'corporate');
+
+  if (!sb) {
+    return { ok: false, message: 'Supabase bağlantısı kurulu değil.' };
+  }
+
+  const payload = {
+    sicil_no: cleanSicil,
+    full_name: cleanName,
+    rank: String(rank || '').trim(),
+    user_type: inferredType,
+    email: String(email || '').trim(),
+    phone: String(phone || '').trim(),
+    bio: String(bio || '').trim(),
+    is_active: true
+  };
+
+  const { error } = await sb
+    .from('allowed_students')
+    .upsert(payload, { onConflict: 'sicil_no' });
+
+  if (error) {
+    return { ok: false, message: error.message };
+  }
+
+  return { ok: true, sicilNo: cleanSicil };
+}
+
+async function quickApproveIdentity(e) {
+  e.preventDefault();
+  const sicilNo = document.getElementById('app-sicil')?.value || '';
+  const fullName = document.getElementById('app-fullname')?.value || '';
+  const rank = document.getElementById('app-rank')?.value || '';
+
+  const res = await addOrApproveIdentityRecord({ sicilNo, fullName, rank });
+  if (!res.ok) {
+    showToast(res.message, true);
     return;
   }
-  const posMap = { top: 'Üst Alan', middle: 'Orta Alan', bottom: 'Alt Alan' };
-  box.innerHTML = list.map(a => `
-    <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-purple-200">
-      <div class="truncate">
-        <span class="px-2 py-0.5 rounded bg-purple-100 text-purple-900 font-bold mr-1.5">${posMap[a.position] || a.position}</span>
-        <strong class="text-slate-900">${escapeHtml(a.title || 'Başlıksız')}</strong>
-        <span class="text-slate-400 ml-1">${escapeHtml(a.image_url)}</span>
-      </div>
-      <button type="button" onclick="deleteAdBanner('${escapeJs(a.id)}')" class="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold">Sil</button>
+
+  document.getElementById('app-sicil').value = '';
+  document.getElementById('app-fullname').value = '';
+  document.getElementById('app-rank').value = '';
+  showToast(`${res.sicilNo} onaylanarak izin listesine eklendi.`);
+  await loadAdminAllowlist();
+}
+
+// 4. EĞİTİM KATEGORİ EKLEME / SİLME
+function renderAdminCategoriesBox() {
+  const mount = document.getElementById('adm-categories-mount');
+  if (!mount) return;
+
+  mount.innerHTML = `
+    <div class="space-y-3">
+      <form onsubmit="addCategoryItem(event)" class="flex flex-col sm:flex-row gap-2.5">
+        <input id="adm-new-category" type="text" required placeholder="Yeni kategori adı..."
+          class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+        <button type="submit" class="px-4 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs sm:text-sm font-bold">
+          Kategori Ekle
+        </button>
+      </form>
+      <div id="adm-categories-list" class="flex flex-wrap gap-2 text-xs"></div>
     </div>
+  `;
+
+  renderAdminCategoriesList();
+}
+
+function renderAdminCategoriesList() {
+  const listEl = document.getElementById('adm-categories-list');
+  if (!listEl) return;
+
+  if (!categories || !categories.length) {
+    listEl.innerHTML = '<span class="text-slate-500">Henüz kategori eklenmemiş.</span>';
+    return;
+  }
+
+  listEl.innerHTML = categories.map(cat => `
+    <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 font-bold text-slate-800">
+      ${escapeHtml(cat.name)}
+      <button type="button" onclick="deleteCategoryItem('${cat.id}')" class="text-rose-700 hover:text-rose-900" title="Sil">
+        <i class="fa-solid fa-trash"></i>
+      </button>
+    </span>
   `).join('');
 }
 
-async function addAdBanner(e) {
+async function addCategoryItem(e) {
   e.preventDefault();
-  if (!sb) return;
-  const position = document.getElementById('adm-ad-pos').value;
-  const title = document.getElementById('adm-ad-title').value.trim();
-  const image_url = document.getElementById('adm-ad-img').value.trim();
-  const target_url = document.getElementById('adm-ad-link').value.trim() || null;
-  const { error } = await sb.from('ads').insert({ position, title, image_url, target_url });
-  if (error) return showToast('Reklam eklenemedi: ' + error.message, true);
-  e.target.reset();
-  showToast('Reklam eklendi.');
-  loadAdsAdmin();
-  loadPublicAds();
-}
+  const input = document.getElementById('adm-new-category');
+  const name = (input?.value || '').trim();
+  if (!name || !sb) return;
 
-async function deleteAdBanner(id) {
-  if (!sb) return;
-  const { error } = await sb.from('ads').delete().eq('id', id);
-  if (error) return showToast('Silinemedi: ' + error.message, true);
-  showToast('Reklam silindi.');
-  loadAdsAdmin();
-  loadPublicAds();
-}
-
-function populateAdminCategories() {
-  const selects = document.querySelectorAll('.admin-category-select');
-  const opts = categories.map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('');
-  selects.forEach(s => { s.innerHTML = opts; });
-
-  const badge = document.getElementById('admin-cat-count-badge');
-  if (badge) badge.textContent = `${categories.length} Kategori`;
-
-  const listEl = document.getElementById('admin-categories-list');
-  if (listEl) {
-    listEl.innerHTML = categories.map(c => `
-      <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-amber-300 text-xs font-bold text-amber-950">
-        ${escapeHtml(c.name)}
-        <button type="button" onclick="deleteCategory('${escapeJs(c.id)}', '${escapeJs(c.name)}')" class="text-red-600 hover:text-red-800" title="Sil">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-      </span>
-    `).join('');
-  }
-}
-
-async function addCategory(e) {
-  e.preventDefault();
-  if (!sb) return;
-  const name = document.getElementById('adm-cat-name').value.trim();
-  if (!name) return;
-  const { error } = await sb.from('categories').insert({ name });
-  if (error) return showToast('Kategori eklenemedi: ' + error.message, true);
-  document.getElementById('adm-cat-name').value = '';
-  showToast('Kategori eklendi.');
-  await loadCategoriesAndCourses();
-  populateAdminCategories();
-}
-
-async function deleteCategory(id, name) {
-  if (!sb) return;
-  if (!confirm(`"${name}" kategorisini silmek istediğinize emin misiniz?`)) return;
-  const { error } = await sb.from('categories').delete().eq('id', id);
-  if (error) return showToast('Kategori silinemedi: ' + error.message, true);
-  showToast('Kategori silindi.');
-  await loadCategoriesAndCourses();
-  populateAdminCategories();
-}
-
-function renderPublicCustomFaqs() {
-  const container = document.getElementById('home-faq-list');
-  if (!container) return;
-
-  container.querySelectorAll('.custom-faq-item').forEach(el => el.remove());
-
-  cachedFaqs.forEach(item => {
-    const details = document.createElement('details');
-    details.className = 'custom-faq-item group rounded-xl border border-slate-200 bg-slate-50 p-4';
-
-    const summary = document.createElement('summary');
-    summary.className = 'cursor-pointer font-bold text-slate-900 select-none';
-    summary.textContent = item.question;
-
-    const p = document.createElement('p');
-    p.className = 'mt-2 text-xs sm:text-sm text-slate-600 leading-relaxed whitespace-pre-line';
-    p.textContent = item.answer;
-
-    details.appendChild(summary);
-    details.appendChild(p);
-    container.appendChild(details);
-  });
-}
-
-function renderAdminFaqs() {
-  const badge = document.getElementById('admin-faq-count-badge');
-  const box = document.getElementById('admin-faq-list');
-  if (badge) badge.textContent = `${cachedFaqs.length} Soru`;
-  if (!box) return;
-
-  if (!cachedFaqs.length) {
-    box.innerHTML = '<div class="text-slate-500">Yönetici panelinden eklenmiş özel SSS bulunmuyor.</div>';
+  const { error } = await sb.from('categories').insert([{ name }]);
+  if (error) {
+    showToast('Kategori eklenemedi: ' + error.message, true);
     return;
   }
 
-  box.innerHTML = cachedFaqs.map(item => `
-    <div class="flex items-start justify-between gap-3 p-3 rounded-xl bg-white border border-emerald-200">
-      <div class="space-y-1">
-        <div class="font-bold text-slate-900">${escapeHtml(item.question)}</div>
-        <div class="text-slate-600 whitespace-pre-line">${escapeHtml(item.answer)}</div>
+  input.value = '';
+  if (typeof loadCategories === 'function') await loadCategories();
+  renderAdminCategoriesList();
+  showToast('Kategori eklendi.');
+}
+
+async function deleteCategoryItem(id) {
+  if (!sb || !id) return;
+  const { error } = await sb.from('categories').delete().eq('id', id);
+  if (error) {
+    showToast('Kategori silinemedi: ' + error.message, true);
+    return;
+  }
+  if (typeof loadCategories === 'function') await loadCategories();
+  renderAdminCategoriesList();
+  showToast('Kategori silindi.');
+}
+
+// 5. İZİNLİ SİCİL / T.C. YÖNETİMİ (TEKLİ & 100+ TOPLU)
+function renderAdminAllowlistBox() {
+  const mount = document.getElementById('adm-allowlist-mount');
+  if (!mount) return;
+
+  mount.innerHTML = `
+    <div class="space-y-4">
+      <form onsubmit="addSingleAllowedStudent(event)" class="grid grid-cols-1 md:grid-cols-4 gap-2.5 text-xs sm:text-sm">
+        <input id="allow-sicil" type="text" required placeholder="Sicil / T.C. No *"
+          class="px-3.5 py-2.5 rounded-xl border border-slate-300 uppercase" />
+        <input id="allow-fullname" type="text" required placeholder="Ad Soyad *"
+          class="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+        <input id="allow-rank" type="text" placeholder="Rütbe / Unvan"
+          class="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+        <button type="submit" class="px-4 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold">
+          Tekli Ekle
+        </button>
+      </form>
+
+      <div class="space-y-2 pt-2 border-t border-slate-100">
+        <label class="block text-xs font-bold text-slate-700">
+          Toplu Ekleme (100+ Kişi — Her satıra 1 kişi: SİCİL_VEYA_TC - AD SOYAD - RÜTBE)
+        </label>
+        <textarea id="bulk-allowlist-text" rows="5"
+          placeholder="123456 - Ahmet Yılmaz - Uzman&#10;10000000146 - Ayşe Demir - Sivil"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm"></textarea>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <button type="button" onclick="bulkAddAllowedStudents()"
+            class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-bold">
+            Toplu Listeyi Kaydet
+          </button>
+          <button type="button" onclick="loadAdminAllowlist()"
+            class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold">
+            Listeyi Yenile
+          </button>
+        </div>
       </div>
-      <button type="button" onclick="deleteFaqItem('${escapeJs(item.id)}')"
-        class="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold shrink-0">
+
+      <div id="adm-allowlist-table" class="overflow-x-auto text-xs">Yükleniyor...</div>
+    </div>
+  `;
+
+  loadAdminAllowlist();
+}
+
+async function addSingleAllowedStudent(e) {
+  e.preventDefault();
+  const sicilNo = document.getElementById('allow-sicil')?.value || '';
+  const fullName = document.getElementById('allow-fullname')?.value || '';
+  const rank = document.getElementById('allow-rank')?.value || '';
+
+  const res = await addOrApproveIdentityRecord({ sicilNo, fullName, rank });
+  if (!res.ok) {
+    showToast(res.message, true);
+    return;
+  }
+
+  document.getElementById('allow-sicil').value = '';
+  document.getElementById('allow-fullname').value = '';
+  document.getElementById('allow-rank').value = '';
+  showToast('İzinli kaydı eklendi.');
+  await loadAdminAllowlist();
+}
+
+async function bulkAddAllowedStudents() {
+  const rawText = (document.getElementById('bulk-allowlist-text')?.value || '').trim();
+  if (!rawText) {
+    showToast('Lütfen en az bir satır kayıt girin.', true);
+    return;
+  }
+
+  const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  let added = 0;
+  let failed = 0;
+
+  for (const line of lines) {
+    const parts = line.split(/\s*(?:-|\||;|,|\t)\s*/).filter(Boolean);
+    const sicilNo = parts[0] || '';
+    const fullName = parts[1] || '';
+    const rank = parts.slice(2).join(' ') || '';
+
+    const res = await addOrApproveIdentityRecord({ sicilNo, fullName, rank });
+    if (res.ok) added += 1;
+    else failed += 1;
+  }
+
+  showToast(`Toplu işlem tamamlandı: ${added} eklendi, ${failed} hatalı/eksik satır.`);
+  await loadAdminAllowlist();
+}
+
+async function loadAdminAllowlist() {
+  const box = document.getElementById('adm-allowlist-table');
+  if (!box || !sb) return;
+
+  const { data, error } = await sb
+    .from('allowed_students')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    box.innerHTML = `<div class="text-rose-700">${escapeHtml(error.message)}</div>`;
+    return;
+  }
+
+  const rows = data || [];
+  if (!rows.length) {
+    box.innerHTML = '<div class="text-slate-500">İzinli kayıt bulunmuyor.</div>';
+    return;
+  }
+
+  box.innerHTML = `
+    <div class="mb-2 font-bold text-slate-700">Toplam İzinli Kişi: ${rows.length}</div>
+    <table class="min-w-full border border-slate-200 rounded-xl overflow-hidden">
+      <thead class="bg-slate-100 text-slate-800">
+        <tr>
+          <th class="p-2.5 text-left">T.C. / Sicil</th>
+          <th class="p-2.5 text-left">Ad Soyad</th>
+          <th class="p-2.5 text-left">Rütbe / Unvan</th>
+          <th class="p-2.5 text-left">Tür</th>
+          <th class="p-2.5 text-right">İşlem</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-200 bg-white">
+        ${rows.map(r => `
+          <tr>
+            <td class="p-2.5 font-bold">${escapeHtml(r.sicil_no)}</td>
+            <td class="p-2.5">${escapeHtml(r.full_name)}</td>
+            <td class="p-2.5">${escapeHtml(r.rank || '-')}</td>
+            <td class="p-2.5">${r.user_type === 'civil' ? 'Sivil' : 'Kurumsal'}</td>
+            <td class="p-2.5 text-right">
+              <button type="button" onclick="deleteAllowedStudent('${r.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold">
+                Sil
+              </button>
+            </td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+async function deleteAllowedStudent(id) {
+  if (!sb || !id) return;
+  const { error } = await sb.from('allowed_students').delete().eq('id', id);
+  if (error) {
+    showToast('Kayıt silinemedi: ' + error.message, true);
+    return;
+  }
+  showToast('İzinli kaydı silindi.');
+  await loadAdminAllowlist();
+}
+
+// 7. YENİ EĞİTİM / KURS VE BELGE TASARIMI EKLE (RESİM, METİN, KAYNAK DAHİL)
+function renderAdminNewCourseBox() {
+  const mount = document.getElementById('adm-new-course-mount');
+  if (!mount) return;
+
+  const catOptions = (categories || []).map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('');
+
+  mount.innerHTML = `
+    <form onsubmit="createCourseItem(event)" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs sm:text-sm">
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Eğitim Adı *</label>
+        <input id="nc-title" type="text" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Kategori *</label>
+        <select id="nc-category" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white">
+          ${catOptions || '<option value="Genel">Genel</option>'}
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Hedef Kitle</label>
+        <select id="nc-audience" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white">
+          <option value="all">Herkese Açık</option>
+          <option value="civil">Sivil (T.C.)</option>
+          <option value="corporate">Kurumsal (Sicil)</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Kapak Görseli URL</label>
+        <input id="nc-cover" type="url" placeholder="https://..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Verilecek Belge Türü</label>
+        <input id="nc-cert-type" type="text" value="Eğitim Sertifikası" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Belge Resmi / Amblem URL</label>
+        <input id="nc-cert-img" type="url" placeholder="https://..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Günlük Ders Limiti</label>
+        <input id="nc-daily-limit" type="number" min="1" value="5" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Geçme Notu (%) &amp; Sınav Hakkı</label>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="nc-pass-score" type="number" min="1" max="100" value="70" class="w-full px-3 py-2.5 rounded-xl border border-slate-300" />
+          <input id="nc-max-attempts" type="number" min="1" value="3" class="w-full px-3 py-2.5 rounded-xl border border-slate-300" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Belge Başlığı</label>
+        <input id="nc-cert-title" type="text" placeholder="Örn: EĞİTİM SERTİFİKASI" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">İmza Yetkilisi &amp; Unvanı</label>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="nc-signer-name" type="text" placeholder="Ad Soyad" class="w-full px-3 py-2.5 rounded-xl border border-slate-300" />
+          <input id="nc-signer-title" type="text" placeholder="Unvan" class="w-full px-3 py-2.5 rounded-xl border border-slate-300" />
+        </div>
+      </div>
+      <div class="md:col-span-2">
+        <label class="block text-xs font-bold text-slate-700 mb-1">Sertifika Metni ({TARIH}, {EGITIM_ADI}, {AD_SOYAD})</label>
+        <textarea id="nc-cert-template" rows="2" placeholder="İsteğe bağlı özel sertifika metni..."
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300"></textarea>
+      </div>
+      <div class="md:col-span-2">
+        <label class="block text-xs font-bold text-slate-700 mb-1">Eğitim Kaynakları (Doküman, Mevzuat, Bağlantı)</label>
+        <textarea id="nc-sources" rows="2" placeholder="Kaynak listesi..."
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300"></textarea>
+      </div>
+      <div class="md:col-span-2">
+        <label class="block text-xs font-bold text-slate-700 mb-1">Eğitim Açıklaması *</label>
+        <textarea id="nc-desc" rows="3" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300"></textarea>
+      </div>
+      <div class="md:col-span-2 flex justify-end">
+        <button type="submit" class="px-5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold">
+          Eğitimi Kaydet
+        </button>
+      </div>
+    </form>
+  `;
+}
+
+async function createCourseItem(e) {
+  e.preventDefault();
+  if (!sb) return;
+
+  const payload = {
+    title: (document.getElementById('nc-title')?.value || '').trim(),
+    category: document.getElementById('nc-category')?.value || 'Genel',
+    audience_type: document.getElementById('nc-audience')?.value || 'all',
+    cover_image_url: (document.getElementById('nc-cover')?.value || '').trim(),
+    certificate_type: (document.getElementById('nc-cert-type')?.value || 'Eğitim Sertifikası').trim(),
+    cert_image_url: (document.getElementById('nc-cert-img')?.value || '').trim(),
+    daily_lesson_limit: Number(document.getElementById('nc-daily-limit')?.value || 5),
+    passing_score: Number(document.getElementById('nc-pass-score')?.value || 70),
+    max_attempts: Number(document.getElementById('nc-max-attempts')?.value || 3),
+    cert_title: (document.getElementById('nc-cert-title')?.value || '').trim(),
+    signer_name: (document.getElementById('nc-signer-name')?.value || '').trim(),
+    signer_title: (document.getElementById('nc-signer-title')?.value || '').trim(),
+    cert_body_template: (document.getElementById('nc-cert-template')?.value || '').trim(),
+    source_materials: (document.getElementById('nc-sources')?.value || '').trim(),
+    description: (document.getElementById('nc-desc')?.value || '').trim()
+  };
+
+  const { error } = await sb.from('courses').insert([payload]);
+  if (error) {
+    showToast('Eğitim kaydedilemedi: ' + error.message, true);
+    return;
+  }
+
+  e.target.reset();
+  if (typeof loadCourses === 'function') await loadCourses();
+  populateCourseSelects();
+  renderAdminManageBox();
+  showToast('Yeni eğitim ve belge tasarımı kaydedildi.');
+}
+
+// 8. KURSA DERS EKLE (YOUTUBE + METİN)
+function renderAdminNewLessonBox() {
+  const mount = document.getElementById('adm-new-lesson-mount');
+  if (!mount) return;
+
+  mount.innerHTML = `
+    <form onsubmit="createLessonItem(event)" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs sm:text-sm">
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Kurs Seçin *</label>
+        <select id="nl-course" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white admin-course-select"></select>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Sıra No *</label>
+        <input id="nl-order" type="number" min="1" value="1" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Ders Başlığı *</label>
+        <input id="nl-title" type="text" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">YouTube / Video Bağlantısı</label>
+        <input id="nl-video" type="url" placeholder="https://www.youtube.com/watch?v=..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+      </div>
+      <div class="md:col-span-2">
+        <label class="block text-xs font-bold text-slate-700 mb-1">Ders Metni *</label>
+        <textarea id="nl-content" rows="4" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300"></textarea>
+      </div>
+      <div class="md:col-span-2 flex justify-end">
+        <button type="submit" class="px-5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold">
+          Dersi Ekle
+        </button>
+      </div>
+    </form>
+  `;
+  populateCourseSelects();
+}
+
+async function createLessonItem(e) {
+  e.preventDefault();
+  if (!sb) return;
+
+  const courseId = document.getElementById('nl-course')?.value;
+  if (!courseId) {
+    showToast('Önce bir kurs seçin.', true);
+    return;
+  }
+
+  const payload = {
+    course_id: courseId,
+    order_no: Number(document.getElementById('nl-order')?.value || 1),
+    title: (document.getElementById('nl-title')?.value || '').trim(),
+    video_url: (document.getElementById('nl-video')?.value || '').trim(),
+    content_text: (document.getElementById('nl-content')?.value || '').trim()
+  };
+
+  const { error } = await sb.from('lessons').insert([payload]);
+  if (error) {
+    showToast('Ders eklenemedi: ' + error.message, true);
+    return;
+  }
+
+  document.getElementById('nl-title').value = '';
+  document.getElementById('nl-video').value = '';
+  document.getElementById('nl-content').value = '';
+  selectedManageCourseId = courseId;
+  renderAdminManageBox();
+  showToast('Ders eklendi.');
+}
+
+// 9. SINAV SORUSU EKLEME & SINAV KAĞIDI PDF ÇIKTISI
+function renderAdminQuizBox() {
+  const mount = document.getElementById('adm-quiz-mount');
+  if (!mount) return;
+
+  mount.innerHTML = `
+    <div class="space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <label class="text-xs font-bold text-slate-700">Kurs:</label>
+          <select id="nq-course" onchange="selectedManageCourseId = this.value; renderAdminManageBox();"
+            class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm admin-course-select"></select>
+        </div>
+        <button type="button" onclick="printExamPaperPdf()"
+          class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">
+          <i class="fa-solid fa-file-pdf mr-1.5"></i>Sınav Kağıdı PDF Çıktısı Al
+        </button>
+      </div>
+
+      <form onsubmit="createQuizQuestionItem(event)" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs sm:text-sm">
+        <div class="md:col-span-2">
+          <label class="block text-xs font-bold text-slate-700 mb-1">Soru Metni *</label>
+          <textarea id="nq-text" rows="2" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300"></textarea>
+        </div>
+        <input id="nq-a" type="text" required placeholder="A Şıkkı *" class="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+        <input id="nq-b" type="text" required placeholder="B Şıkkı *" class="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+        <input id="nq-c" type="text" required placeholder="C Şıkkı *" class="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+        <input id="nq-d" type="text" required placeholder="D Şıkkı *" class="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+        <div class="md:col-span-2 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <label class="text-xs font-bold text-slate-700">Doğru Şık:</label>
+            <select id="nq-correct" class="px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">
+              <option value="A">A</option>
+              <option value="B">B</option>
+              <option value="C">C</option>
+              <option value="D">D</option>
+            </select>
+          </div>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold">
+            Soruyu Kaydet
+          </button>
+        </div>
+      </form>
+    </div>
+  `;
+  populateCourseSelects();
+}
+
+async function createQuizQuestionItem(e) {
+  e.preventDefault();
+  if (!sb) return;
+
+  const courseId = document.getElementById('nq-course')?.value;
+  if (!courseId) {
+    showToast('Önce bir kurs seçin.', true);
+    return;
+  }
+
+  const payload = {
+    course_id: courseId,
+    question_text: (document.getElementById('nq-text')?.value || '').trim(),
+    option_a: (document.getElementById('nq-a')?.value || '').trim(),
+    option_b: (document.getElementById('nq-b')?.value || '').trim(),
+    option_c: (document.getElementById('nq-c')?.value || '').trim(),
+    option_d: (document.getElementById('nq-d')?.value || '').trim(),
+    correct_option: document.getElementById('nq-correct')?.value || 'A'
+  };
+
+  const { error } = await sb.from('quiz_questions').insert([payload]);
+  if (error) {
+    showToast('Soru eklenemedi: ' + error.message, true);
+    return;
+  }
+
+  document.getElementById('nq-text').value = '';
+  document.getElementById('nq-a').value = '';
+  document.getElementById('nq-b').value = '';
+  document.getElementById('nq-c').value = '';
+  document.getElementById('nq-d').value = '';
+  selectedManageCourseId = courseId;
+  renderAdminManageBox();
+  showToast('Sınav sorusu eklendi.');
+}
+
+async function printExamPaperPdf() {
+  const courseId = document.getElementById('nq-course')?.value || selectedManageCourseId;
+  const course = (courses || []).find(c => c.id === courseId);
+  if (!course || !sb) {
+    showToast('Önce sınav kağıdı alınacak eğitimi seçin.', true);
+    return;
+  }
+
+  const { data: questions } = await sb
+    .from('quiz_questions')
+    .select('*')
+    .eq('course_id', course.id)
+    .order('created_at', { ascending: true });
+
+  const list = questions || [];
+  if (!list.length) {
+    showToast('Bu eğitim için yazdırılacak sınav sorusu bulunmuyor.', true);
+    return;
+  }
+
+  const portal = document.getElementById('print-portal');
+  if (!portal) return;
+
+  portal.innerHTML = `
+    <div class="p-6 space-y-5 text-slate-900">
+      <div class="border-b-2 border-slate-900 pb-3 flex items-start justify-between">
+        <div>
+          <div class="text-xs font-bold uppercase">Msb-Academi • Değerlendirme Sınav Kağıdı</div>
+          <h2 class="text-xl font-extrabold">${escapeHtml(course.title)}</h2>
+          <div class="text-xs text-slate-600">Soru Sayısı: ${list.length} • Geçme Notu: %${course.passing_score || 70}</div>
+        </div>
+        <div class="text-xs space-y-1 text-right">
+          <div>Ad Soyad: ________________________</div>
+          <div>T.C. / Sicil: _______________________</div>
+          <div>Tarih: ${escapeHtml(todayISO())}</div>
+        </div>
+      </div>
+
+      <div class="space-y-4 text-sm">
+        ${list.map((q, idx) => `
+          <div class="space-y-1.5 break-inside-avoid">
+            <div class="font-bold">${idx + 1}. ${escapeHtml(q.question_text)}</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1 pl-4 text-xs">
+              <div>A) ${escapeHtml(q.option_a)}</div>
+              <div>B) ${escapeHtml(q.option_b)}</div>
+              <div>C) ${escapeHtml(q.option_c)}</div>
+              <div>D) ${escapeHtml(q.option_d)}</div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+
+  portal.classList.remove('hidden');
+  window.print();
+  setTimeout(() => {
+    portal.innerHTML = '';
+    portal.classList.add('hidden');
+  }, 400);
+}
+
+// 10. EĞİTİM / SERTİFİKA AYARLARI DÜZENLEME, DERS/VİDEO VE SORU SİLME
+function renderAdminManageBox() {
+  const mount = document.getElementById('adm-manage-mount');
+  if (!mount) return;
+
+  const activeId = selectedManageCourseId || (courses[0]?.id || '');
+  selectedManageCourseId = activeId;
+
+  mount.innerHTML = `
+    <div class="space-y-5 text-xs sm:text-sm">
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="font-bold text-slate-700">Yönetilecek Eğitim:</label>
+        <select id="adm-manage-course" onchange="selectedManageCourseId = this.value; loadAdminManageDetails();"
+          class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white admin-course-select"></select>
+      </div>
+
+      <div id="adm-course-edit-form-box" class="p-4 rounded-2xl border border-slate-200 bg-slate-50 space-y-3"></div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="p-4 rounded-2xl border border-slate-200 bg-white space-y-2">
+          <div class="font-extrabold text-slate-900">Dersler / Videolar</div>
+          <div id="adm-lessons-manage-list" class="space-y-2">Yükleniyor...</div>
+        </div>
+        <div class="p-4 rounded-2xl border border-slate-200 bg-white space-y-2">
+          <div class="font-extrabold text-slate-900">Sınav Soruları</div>
+          <div id="adm-questions-manage-list" class="space-y-2">Yükleniyor...</div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  populateCourseSelects();
+  loadAdminManageDetails();
+}
+
+async function loadAdminManageDetails() {
+  const courseId = document.getElementById('adm-manage-course')?.value || selectedManageCourseId;
+  selectedManageCourseId = courseId;
+
+  const formBox = document.getElementById('adm-course-edit-form-box');
+  const lessonsBox = document.getElementById('adm-lessons-manage-list');
+  const questionsBox = document.getElementById('adm-questions-manage-list');
+
+  const course = (courses || []).find(c => c.id === courseId);
+  if (!course) {
+    if (formBox) formBox.innerHTML = '<div class="text-slate-500">Düzenlenecek eğitim seçilmedi.</div>';
+    if (lessonsBox) lessonsBox.innerHTML = '';
+    if (questionsBox) questionsBox.innerHTML = '';
+    return;
+  }
+
+  const catOptions = (categories || []).map(c =>
+    `<option value="${escapeHtml(c.name)}" ${c.name === course.category ? 'selected' : ''}>${escapeHtml(c.name)}</option>`
+  ).join('');
+
+  if (formBox) {
+    formBox.innerHTML = `
+      <form onsubmit="saveEditedCourseItem(event, '${course.id}')" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Eğitim Adı</label>
+          <input id="ec-title" type="text" required value="${escapeHtml(course.title)}" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Kategori</label>
+          <select id="ec-category" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            ${catOptions || `<option value="${escapeHtml(course.category || 'Genel')}">${escapeHtml(course.category || 'Genel')}</option>`}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Hedef Kitle</label>
+          <select id="ec-audience" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            <option value="all" ${course.audience_type === 'all' ? 'selected' : ''}>Herkese Açık</option>
+            <option value="civil" ${course.audience_type === 'civil' ? 'selected' : ''}>Sivil (T.C.)</option>
+            <option value="corporate" ${course.audience_type === 'corporate' ? 'selected' : ''}>Kurumsal (Sicil)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Kapak Görseli URL</label>
+          <input id="ec-cover" type="url" value="${escapeHtml(course.cover_image_url || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Belge Türü &amp; Belge Görseli URL</label>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="ec-cert-type" type="text" value="${escapeHtml(course.certificate_type || 'Eğitim Sertifikası')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white" />
+            <input id="ec-cert-img" type="url" value="${escapeHtml(course.cert_image_url || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Kota / Geçme Notu / Hak</label>
+          <div class="grid grid-cols-3 gap-2">
+            <input id="ec-daily" type="number" min="1" value="${course.daily_lesson_limit || 5}" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white" />
+            <input id="ec-pass" type="number" min="1" max="100" value="${course.passing_score || 70}" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white" />
+            <input id="ec-attempts" type="number" min="1" value="${course.max_attempts || 3}" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white" />
+          </div>
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-xs font-bold text-slate-700 mb-1">Sertifika Metni</label>
+          <textarea id="ec-cert-template" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">${escapeHtml(course.cert_body_template || '')}</textarea>
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-xs font-bold text-slate-700 mb-1">Kaynaklar</label>
+          <textarea id="ec-sources" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">${escapeHtml(course.source_materials || '')}</textarea>
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-xs font-bold text-slate-700 mb-1">Açıklama</label>
+          <textarea id="ec-desc" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">${escapeHtml(course.description || '')}</textarea>
+        </div>
+        <div class="md:col-span-2 flex items-center justify-between gap-2">
+          <button type="button" onclick="deleteCourseItem('${course.id}')" class="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold">
+            Eğitimi Sil
+          </button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold">
+            Değişiklikleri Kaydet
+          </button>
+        </div>
+      </form>
+    `;
+  }
+
+  if (!sb) return;
+
+  const [{ data: lessons }, { data: questions }] = await Promise.all([
+    sb.from('lessons').select('*').eq('course_id', course.id).order('order_no', { ascending: true }),
+    sb.from('quiz_questions').select('*').eq('course_id', course.id).order('created_at', { ascending: true })
+  ]);
+
+  if (lessonsBox) {
+    const lRows = lessons || [];
+    lessonsBox.innerHTML = lRows.length ? lRows.map(l => `
+      <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+        <div class="truncate"><strong>${l.order_no}.</strong> ${escapeHtml(l.title)} ${l.video_url ? '<span class="text-[11px] text-blue-800 font-bold">[Video]</span>' : ''}</div>
+        <button type="button" onclick="deleteLessonItem('${l.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold shrink-0">
+          Sil
+        </button>
+      </div>
+    `).join('') : '<div class="text-slate-500">Ders bulunmuyor.</div>';
+  }
+
+  if (questionsBox) {
+    const qRows = questions || [];
+    questionsBox.innerHTML = qRows.length ? qRows.map((q, idx) => `
+      <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+        <div class="truncate"><strong>S${idx + 1}:</strong> ${escapeHtml(q.question_text)} <span class="font-bold text-emerald-800">(${escapeHtml(q.correct_option)})</span></div>
+        <button type="button" onclick="deleteQuizQuestionItem('${q.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold shrink-0">
+          Sil
+        </button>
+      </div>
+    `).join('') : '<div class="text-slate-500">Soru bulunmuyor.</div>';
+  }
+}
+
+async function saveEditedCourseItem(e, courseId) {
+  e.preventDefault();
+  if (!sb || !courseId) return;
+
+  const payload = {
+    title: (document.getElementById('ec-title')?.value || '').trim(),
+    category: document.getElementById('ec-category')?.value || 'Genel',
+    audience_type: document.getElementById('ec-audience')?.value || 'all',
+    cover_image_url: (document.getElementById('ec-cover')?.value || '').trim(),
+    certificate_type: (document.getElementById('ec-cert-type')?.value || 'Eğitim Sertifikası').trim(),
+    cert_image_url: (document.getElementById('ec-cert-img')?.value || '').trim(),
+    daily_lesson_limit: Number(document.getElementById('ec-daily')?.value || 5),
+    passing_score: Number(document.getElementById('ec-pass')?.value || 70),
+    max_attempts: Number(document.getElementById('ec-attempts')?.value || 3),
+    cert_body_template: (document.getElementById('ec-cert-template')?.value || '').trim(),
+    source_materials: (document.getElementById('ec-sources')?.value || '').trim(),
+    description: (document.getElementById('ec-desc')?.value || '').trim()
+  };
+
+  const { error } = await sb.from('courses').update(payload).eq('id', courseId);
+  if (error) {
+    showToast('Eğitim güncellenemedi: ' + error.message, true);
+    return;
+  }
+
+  if (typeof loadCourses === 'function') await loadCourses();
+  showToast('Eğitim ve sertifika ayarları güncellendi.');
+}
+
+async function deleteCourseItem(courseId) {
+  if (!sb || !courseId) return;
+  const { error } = await sb.from('courses').delete().eq('id', courseId);
+  if (error) {
+    showToast('Eğitim silinemedi: ' + error.message, true);
+    return;
+  }
+  selectedManageCourseId = '';
+  if (typeof loadCourses === 'function') await loadCourses();
+  populateCourseSelects();
+  renderAdminManageBox();
+  showToast('Eğitim silindi.');
+}
+
+async function deleteLessonItem(lessonId) {
+  if (!sb || !lessonId) return;
+  const { error } = await sb.from('lessons').delete().eq('id', lessonId);
+  if (error) {
+    showToast('Ders silinemedi: ' + error.message, true);
+    return;
+  }
+  await loadAdminManageDetails();
+  showToast('Ders silindi.');
+}
+
+async function deleteQuizQuestionItem(questionId) {
+  if (!sb || !questionId) return;
+  const { error } = await sb.from('quiz_questions').delete().eq('id', questionId);
+  if (error) {
+    showToast('Soru silinemedi: ' + error.message, true);
+    return;
+  }
+  await loadAdminManageDetails();
+  showToast('Sınav sorusu silindi.');
+}
+
+// 11. SSS SORU EKLEME / SİLME
+function renderAdminFaqBox() {
+  const mount = document.getElementById('adm-faq-mount');
+  if (!mount) return;
+
+  mount.innerHTML = `
+    <div class="space-y-3 text-xs sm:text-sm">
+      <form onsubmit="createFaqItem(event)" class="space-y-2.5">
+        <input id="nf-question" type="text" required placeholder="Soru metni..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+        <textarea id="nf-answer" rows="2" required placeholder="Cevap metni..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300"></textarea>
+        <button type="submit" class="px-4 py-2.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold">
+          SSS Ekle
+        </button>
+      </form>
+      <div id="adm-faq-list" class="space-y-2"></div>
+    </div>
+  `;
+
+  renderAdminFaqList();
+}
+
+function renderAdminFaqList() {
+  const listEl = document.getElementById('adm-faq-list');
+  if (!listEl) return;
+
+  if (!faqs || !faqs.length) {
+    listEl.innerHTML = '<div class="text-slate-500">Henüz SSS eklenmemiş.</div>';
+    return;
+  }
+
+  listEl.innerHTML = faqs.map(item => `
+    <div class="flex items-start justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
+      <div>
+        <div class="font-bold text-slate-900">${escapeHtml(item.question)}</div>
+        <div class="text-slate-600 mt-0.5">${escapeHtml(item.answer)}</div>
+      </div>
+      <button type="button" onclick="deleteFaqItem('${item.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold shrink-0">
         Sil
       </button>
     </div>
   `).join('');
 }
 
-async function loadFaqs() {
-  if (sb) {
-    const { data, error } = await sb.from('faqs').select('*').order('created_at', { ascending: true });
-    if (!error && Array.isArray(data)) {
-      cachedFaqs = data;
-      localStorage.setItem('msa_custom_faqs', JSON.stringify(cachedFaqs));
-    }
-  }
-  renderPublicCustomFaqs();
-  renderAdminFaqs();
-}
-
-async function addFaqItem(e) {
+async function createFaqItem(e) {
   e.preventDefault();
-  const question = (document.getElementById('adm-faq-question')?.value || '').trim();
-  const answer = (document.getElementById('adm-faq-answer')?.value || '').trim();
+  if (!sb) return;
+
+  const question = (document.getElementById('nf-question')?.value || '').trim();
+  const answer = (document.getElementById('nf-answer')?.value || '').trim();
   if (!question || !answer) return;
 
-  const newItem = {
-    id: String(Date.now()),
-    question,
-    answer
-  };
-
-  if (sb) {
-    const { data, error } = await sb.from('faqs').insert({ question, answer }).select().maybeSingle();
-    if (!error && data) {
-      newItem.id = data.id;
-    }
+  const { error } = await sb.from('faqs').insert([{ question, answer, sort_order: (faqs.length || 0) + 1 }]);
+  if (error) {
+    showToast('SSS eklenemedi: ' + error.message, true);
+    return;
   }
 
-  cachedFaqs.push(newItem);
-  localStorage.setItem('msa_custom_faqs', JSON.stringify(cachedFaqs));
-
-  e.target.reset();
-  renderPublicCustomFaqs();
-  renderAdminFaqs();
-  showToast('SSS eklendi ve ana sayfada yayınlandı.');
+  document.getElementById('nf-question').value = '';
+  document.getElementById('nf-answer').value = '';
+  if (typeof loadFaqs === 'function') await loadFaqs();
+  renderAdminFaqList();
+  showToast('SSS eklendi.');
 }
 
 async function deleteFaqItem(id) {
-  if (!confirm('Bu SSS kaydını silmek istediğinize emin misiniz?')) return;
-
-  if (sb) {
-    await sb.from('faqs').delete().eq('id', id);
+  if (!sb || !id) return;
+  const { error } = await sb.from('faqs').delete().eq('id', id);
+  if (error) {
+    showToast('SSS silinemedi: ' + error.message, true);
+    return;
   }
-
-  cachedFaqs = cachedFaqs.filter(x => String(x.id) !== String(id));
-  localStorage.setItem('msa_custom_faqs', JSON.stringify(cachedFaqs));
-
-  renderPublicCustomFaqs();
-  renderAdminFaqs();
+  if (typeof loadFaqs === 'function') await loadFaqs();
+  renderAdminFaqList();
   showToast('SSS silindi.');
 }
 
-async function loadAllowedStudents() {
-  if (!sb) return;
-  const { data } = await sb.from('allowed_students').select('*').order('sicil_no', { ascending: true });
-  const list = data || [];
-  cachedAllowedStudents = list;
-  const badge = document.getElementById('allowed-count-badge');
-  if (badge) badge.textContent = `${list.length} İzinli Kişi`;
-  const box = document.getElementById('allowed-students-list');
-  if (!box) return;
-  if (!list.length) {
-    box.innerHTML = '<span class="text-slate-500">Henüz izinli sicil/T.C. eklenmemiş.</span>';
-    return;
-  }
-  box.innerHTML = list.map(item => {
-    const label = [item.rank, item.full_name].filter(Boolean).join(' ').trim();
-    return `
-      <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-blue-200 font-semibold text-blue-950">
-        ${escapeHtml(item.sicil_no)}${label ? ` • ${escapeHtml(label)}` : ''}
-        <button type="button" onclick="removeAllowedStudent('${escapeJs(item.sicil_no)}')" class="text-red-600 hover:text-red-800" title="Çıkar">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-      </span>
-    `;
-  }).join('');
-}
+// 12. ÖNE ÇIKANLAR İÇERİK EKLEME ALANI
+function renderAdminFeaturedBox() {
+  const mount = document.getElementById('adm-featured-mount');
+  if (!mount) return;
 
-function exportAllowedStudentsTxt() {
-  if (!cachedAllowedStudents.length) {
-    return showToast('İndirilecek izinli sicil/T.C. kaydı bulunamadı.', true);
-  }
-  const lines = cachedAllowedStudents.map(item => {
-    const parts = [normalizeSicil(item.sicil_no)];
-    if ((item.full_name || '').trim()) parts.push(item.full_name.trim());
-    if ((item.rank || '').trim()) parts.push(item.rank.trim());
-    return parts.join(' - ');
-  });
-  const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/plain;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `izinli-sicil-tc-${todayISO()}.txt`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-  showToast('İzinli sicil/T.C. listesi TXT olarak indirildi.');
-}
-
-async function addAllowedStudent(e) {
-  e.preventDefault();
-  if (!sb) return;
-  const sicil_no = normalizeSicil(document.getElementById('adm-allow-sicil').value);
-  const rank = document.getElementById('adm-allow-rank').value.trim() || null;
-  const full_name = document.getElementById('adm-allow-name').value.trim() || null;
-  if (!sicil_no) return;
-  const { error } = await sb.from('allowed_students').upsert({ sicil_no, rank, full_name }, { onConflict: 'sicil_no' });
-  if (error) return showToast('Kayıt eklenemedi: ' + error.message, true);
-  e.target.reset();
-  showToast(`${sicil_no} izin listesine eklendi.`);
-  loadAllowedStudents();
-}
-
-async function addBulkAllowedStudents(e) {
-  e.preventDefault();
-  if (!sb) return;
-  const raw = document.getElementById('adm-bulk-sicil').value || '';
-  const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-  if (!lines.length) return;
-
-  const records = lines.map(line => {
-    const parts = line.split(/\s+-\s+|\t|;/).map(p => p.trim());
-    const sicil_no = normalizeSicil(parts[0]);
-    const full_name = parts[1] || null;
-    const rank = parts[2] || null;
-    return { sicil_no, full_name, rank };
-  }).filter(r => r.sicil_no);
-
-  if (!records.length) return showToast('Geçerli satır bulunamadı.', true);
-
-  const { error } = await sb.from('allowed_students').upsert(records, { onConflict: 'sicil_no' });
-  if (error) return showToast('Toplu ekleme hatası: ' + error.message, true);
-  e.target.reset();
-  showToast(`${records.length} kayıt işlendi.`);
-  loadAllowedStudents();
-}
-
-async function removeAllowedStudent(sicilNo) {
-  if (!sb) return;
-  const clean = normalizeSicil(sicilNo);
-  const { error } = await sb.from('allowed_students').delete().eq('sicil_no', clean);
-  if (error) return showToast('Silinemedi: ' + error.message, true);
-  showToast(`${clean} izin listesinden çıkarıldı.`);
-  loadAllowedStudents();
-}
-
-function populateAdminCourseSelects() {
-  const selects = document.querySelectorAll('.admin-course-select');
-  const opts = courses.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.title)}</option>`).join('');
-  selects.forEach(s => {
-    const prev = s.value;
-    s.innerHTML = opts;
-    if (prev && Array.from(s.options).some(o => o.value === prev)) s.value = prev;
-  });
-  refreshQuizCountForSelectedCourse();
-  loadAdminCourseItems();
-}
-
-async function refreshQuizCountForSelectedCourse() {
-  const badge = document.getElementById('adm-quiz-count-badge');
-  const courseId = document.getElementById('adm-quiz-course')?.value;
-  if (!badge || !sb || !courseId) {
-    if (badge) badge.textContent = 'Seçili Kursta: 0 Soru';
-    return;
-  }
-  const { count } = await sb
-    .from('quiz_questions')
-    .select('id', { count: 'exact', head: true })
-    .eq('course_id', courseId);
-  badge.textContent = `Seçili Kursta: ${count || 0} Soru`;
-}
-
-async function createCourse(e) {
-  e.preventDefault();
-  if (!sb) return;
-  const payload = {
-    title: document.getElementById('adm-course-title').value.trim(),
-    category: document.getElementById('adm-course-category').value,
-    cover_image_url: document.getElementById('adm-course-cover').value.trim() || null,
-    doc_type: document.getElementById('adm-course-doctype').value,
-    audience_type: document.getElementById('adm-course-audience')?.value || 'all',
-    daily_lesson_limit: Number(document.getElementById('adm-course-limit').value || 2),
-    pass_score: Number(document.getElementById('adm-course-pass').value || 70),
-    max_quiz_attempts: Number(document.getElementById('adm-course-attempts').value || 3),
-    validity_period: document.getElementById('adm-course-validity').value.trim() || '3 Yıl',
-    org_top_title: document.getElementById('adm-course-orgtop').value.trim() || 'Ms-Academia',
-    org_sub_title: document.getElementById('adm-course-orgsub').value.trim() || 'EĞİTİM VE BELGELENDİRME MERKEZİ',
-    cert_heading: document.getElementById('adm-course-certheading').value.trim() || null,
-    signer_name: document.getElementById('adm-course-signer').value.trim() || 'Ms-Academia Yönetimi',
-    authority_title: document.getElementById('adm-course-auth').value.trim() || 'Eğitim Koordinatörlüğü',
-    cert_body_template: document.getElementById('adm-course-certbody').value.trim() || null,
-    description: document.getElementById('adm-course-desc').value.trim()
-  };
-
-  const { error } = await sb.from('courses').insert(payload);
-  if (error) return showToast('Eğitim kaydedilemedi: ' + error.message, true);
-  e.target.reset();
-  showToast('Yeni eğitim oluşturuldu.');
-  await loadCategoriesAndCourses();
-  populateAdminCourseSelects();
-}
-
-async function createLesson(e) {
-  e.preventDefault();
-  if (!sb) return;
-  const course_id = document.getElementById('adm-lesson-course').value;
-  const title = document.getElementById('adm-lesson-title').value.trim();
-  const lesson_order = Number(document.getElementById('adm-lesson-order').value || 1);
-  const video_url = document.getElementById('adm-lesson-video').value.trim() || null;
-  const content = document.getElementById('adm-lesson-text').value.trim();
-
-  const { error } = await sb.from('lessons').insert({ course_id, title, lesson_order, video_url, content });
-  if (error) return showToast('Ders eklenemedi: ' + error.message, true);
-
-  document.getElementById('adm-lesson-title').value = '';
-  document.getElementById('adm-lesson-order').value = String(lesson_order + 1);
-  document.getElementById('adm-lesson-video').value = '';
-  document.getElementById('adm-lesson-text').value = '';
-  showToast('Ders eklendi.');
-  loadAdminCourseItems();
-}
-
-async function createQuizQuestion(e) {
-  e.preventDefault();
-  if (!sb) return;
-  const course_id = document.getElementById('adm-quiz-course').value;
-  const question = document.getElementById('adm-quiz-q').value.trim();
-  const options = {
-    A: document.getElementById('adm-opt-a').value.trim(),
-    B: document.getElementById('adm-opt-b').value.trim(),
-    C: document.getElementById('adm-opt-c').value.trim(),
-    D: document.getElementById('adm-opt-d').value.trim()
-  };
-  const correct_option = document.getElementById('adm-quiz-correct').value;
-
-  const { error } = await sb.from('quiz_questions').insert({ course_id, question, options, correct_option });
-  if (error) return showToast('Soru eklenemedi: ' + error.message, true);
-
-  document.getElementById('adm-quiz-q').value = '';
-  document.getElementById('adm-opt-a').value = '';
-  document.getElementById('adm-opt-b').value = '';
-  document.getElementById('adm-opt-c').value = '';
-  document.getElementById('adm-opt-d').value = '';
-  showToast('Soru kaydedildi.');
-  refreshQuizCountForSelectedCourse();
-  loadAdminCourseItems();
-}
-
-async function loadAdminCourseItems() {
-  const coursesBox = document.getElementById('adm-courses-manage-list');
-  const lessonsBox = document.getElementById('adm-lessons-manage-list');
-  const questionsBox = document.getElementById('adm-questions-manage-list');
-  if (!coursesBox || !lessonsBox || !questionsBox || !sb) return;
-
-  coursesBox.innerHTML = courses.map(c => {
-    const aud = typeof getAudienceBadgeInfo === 'function'
-      ? getAudienceBadgeInfo(c.audience_type).label
-      : 'Herkese Açık';
-    return `
-      <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50">
-        <div>
-          <strong class="text-slate-900">${escapeHtml(c.title)}</strong>
-          <span class="text-xs text-slate-500 ml-2">${escapeHtml(c.category || '')} • ${escapeHtml(aud)} • ${escapeHtml(c.doc_type || 'Eğitim Sertifikası')}</span>
+  mount.innerHTML = `
+    <div class="space-y-3 text-xs sm:text-sm">
+      <form onsubmit="createFeaturedItem(event)" class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+        <input id="ft-title" type="text" required placeholder="Öne çıkan başlık *" class="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+        <input id="ft-badge" type="text" placeholder="Etiket (Örn: Yeni Eğitim)" class="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+        <input id="ft-image" type="url" placeholder="Görsel URL (İsteğe bağlı)" class="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+        <input id="ft-url" type="url" placeholder="Yönlendirme Linki (İsteğe bağlı)" class="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+        <textarea id="ft-desc" rows="2" placeholder="Kısa açıklama..." class="md:col-span-2 px-3.5 py-2.5 rounded-xl border border-slate-300"></textarea>
+        <div class="md:col-span-2 flex justify-end">
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold">
+            Öne Çıkan Ekle
+          </button>
         </div>
-        <div class="flex items-center gap-2">
-          <button type="button" onclick="openEditCourseModal('${escapeJs(c.id)}')" class="px-3 py-1 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold">Düzenle</button>
-          <button type="button" onclick="deleteCourseItem('${escapeJs(c.id)}', '${escapeJs(c.title)}')" class="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold">Sil</button>
-        </div>
-      </div>
-    `;
-  }).join('') || '<div class="text-slate-500 text-xs">Kayıtlı eğitim yok.</div>';
+      </form>
+      <div id="adm-featured-list" class="space-y-2"></div>
+    </div>
+  `;
 
-  const selectedCourseId = document.getElementById('adm-manage-course')?.value;
-  if (!selectedCourseId) {
-    lessonsBox.innerHTML = '<div class="text-slate-500 text-xs">Kurs seçin.</div>';
-    questionsBox.innerHTML = '<div class="text-slate-500 text-xs">Kurs seçin.</div>';
+  renderAdminFeaturedList();
+}
+
+function renderAdminFeaturedList() {
+  const listEl = document.getElementById('adm-featured-list');
+  if (!listEl) return;
+
+  if (!featuredItems || !featuredItems.length) {
+    listEl.innerHTML = '<div class="text-slate-500">Henüz öne çıkan içerik eklenmemiş.</div>';
     return;
   }
 
-  const [{ data: lData }, { data: qData }] = await Promise.all([
-    sb.from('lessons').select('*').eq('course_id', selectedCourseId).order('lesson_order', { ascending: true }),
-    sb.from('quiz_questions').select('*').eq('course_id', selectedCourseId).order('created_at', { ascending: true })
-  ]);
-
-  lessonsBox.innerHTML = (lData || []).map(l => `
-    <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 bg-white">
-      <div class="truncate text-xs">
-        <span class="font-bold text-indigo-900">#${l.lesson_order}</span>
-        <strong class="text-slate-900 ml-1">${escapeHtml(l.title)}</strong>
-        ${l.video_url ? '<span class="ml-1 text-emerald-700 font-semibold">[Video]</span>' : ''}
+  listEl.innerHTML = featuredItems.map(item => `
+    <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
+      <div>
+        <div class="font-bold text-slate-900">${escapeHtml(item.title)}</div>
+        <div class="text-slate-600 text-xs">${escapeHtml(item.description || '')}</div>
       </div>
-      <button type="button" onclick="deleteLessonItem('${escapeJs(l.id)}')" class="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold">Sil</button>
+      <button type="button" onclick="deleteFeaturedItem('${item.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold shrink-0">
+        Sil
+      </button>
     </div>
-  `).join('') || '<div class="text-slate-500 text-xs">Bu kursa ait ders yok.</div>';
-
-  questionsBox.innerHTML = (qData || []).map((q, idx) => `
-    <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 bg-white">
-      <div class="truncate text-xs">
-        <span class="font-bold text-emerald-800">S${idx + 1}:</span>
-        <span class="text-slate-900 ml-1">${escapeHtml(q.question)}</span>
-        <span class="ml-1 font-bold text-blue-900">[${escapeHtml(q.correct_option)}]</span>
-      </div>
-      <button type="button" onclick="deleteQuizQuestionItem('${escapeJs(q.id)}')" class="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold">Sil</button>
-    </div>
-  `).join('') || '<div class="text-slate-500 text-xs">Bu kursa ait sınav sorusu yok.</div>';
+  `).join('');
 }
 
-function openEditCourseModal(courseId) {
-  const c = courses.find(x => x.id === courseId);
-  if (!c) return;
-  document.getElementById('edit-c-id').value = c.id;
-  document.getElementById('edit-c-title').value = c.title || '';
-  document.getElementById('edit-c-category').value = c.category || '';
-  document.getElementById('edit-c-cover').value = c.cover_image_url || '';
-  document.getElementById('edit-c-doctype').value = c.doc_type || 'Eğitim Sertifikası';
-  if (document.getElementById('edit-c-audience')) {
-    document.getElementById('edit-c-audience').value = c.audience_type || 'all';
-  }
-  document.getElementById('edit-c-limit').value = c.daily_lesson_limit || 2;
-  document.getElementById('edit-c-pass').value = c.pass_score || 70;
-  document.getElementById('edit-c-attempts').value = c.max_quiz_attempts || 3;
-  document.getElementById('edit-c-validity').value = c.validity_period || '3 Yıl';
-  document.getElementById('edit-c-orgtop').value = c.org_top_title || 'Ms-Academia';
-  document.getElementById('edit-c-orgsub').value = c.org_sub_title || 'EĞİTİM VE BELGELENDİRME MERKEZİ';
-  document.getElementById('edit-c-certheading').value = c.cert_heading || '';
-  document.getElementById('edit-c-signer').value = c.signer_name || 'Ms-Academia Yönetimi';
-  document.getElementById('edit-c-auth').value = c.authority_title || 'Eğitim Koordinatörlüğü';
-  document.getElementById('edit-c-certbody').value = c.cert_body_template || '';
-  document.getElementById('edit-c-desc').value = c.description || '';
-  document.getElementById('edit-course-modal').classList.remove('hidden');
-}
-
-function closeEditCourseModal() {
-  document.getElementById('edit-course-modal').classList.add('hidden');
-}
-
-async function saveEditedCourse(e) {
+async function createFeaturedItem(e) {
   e.preventDefault();
   if (!sb) return;
-  const id = document.getElementById('edit-c-id').value;
+
   const payload = {
-    title: document.getElementById('edit-c-title').value.trim(),
-    category: document.getElementById('edit-c-category').value,
-    cover_image_url: document.getElementById('edit-c-cover').value.trim() || null,
-    doc_type: document.getElementById('edit-c-doctype').value,
-    audience_type: document.getElementById('edit-c-audience')?.value || 'all',
-    daily_lesson_limit: Number(document.getElementById('edit-c-limit').value || 2),
-    pass_score: Number(document.getElementById('edit-c-pass').value || 70),
-    max_quiz_attempts: Number(document.getElementById('edit-c-attempts').value || 3),
-    validity_period: document.getElementById('edit-c-validity').value.trim() || '3 Yıl',
-    org_top_title: document.getElementById('edit-c-orgtop').value.trim() || 'Ms-Academia',
-    org_sub_title: document.getElementById('edit-c-orgsub').value.trim() || 'EĞİTİM VE BELGELENDİRME MERKEZİ',
-    cert_heading: document.getElementById('edit-c-certheading').value.trim() || null,
-    signer_name: document.getElementById('edit-c-signer').value.trim() || 'Ms-Academia Yönetimi',
-    authority_title: document.getElementById('edit-c-auth').value.trim() || 'Eğitim Koordinatörlüğü',
-    cert_body_template: document.getElementById('edit-c-certbody').value.trim() || null,
-    description: document.getElementById('edit-c-desc').value.trim()
+    title: (document.getElementById('ft-title')?.value || '').trim(),
+    badge_text: (document.getElementById('ft-badge')?.value || 'Öne Çıkan').trim(),
+    image_url: (document.getElementById('ft-image')?.value || '').trim(),
+    target_url: (document.getElementById('ft-url')?.value || '').trim(),
+    description: (document.getElementById('ft-desc')?.value || '').trim(),
+    sort_order: (featuredItems.length || 0) + 1
   };
 
-  const { error } = await sb.from('courses').update(payload).eq('id', id);
-  if (error) return showToast('Güncellenemedi: ' + error.message, true);
-  closeEditCourseModal();
-  showToast('Eğitim bilgileri güncellendi.');
-  await loadCategoriesAndCourses();
-  populateAdminCourseSelects();
+  const { error } = await sb.from('featured_items').insert([payload]);
+  if (error) {
+    showToast('Öne çıkan içerik eklenemedi: ' + error.message, true);
+    return;
+  }
+
+  e.target.reset();
+  if (typeof loadFeaturedItems === 'function') await loadFeaturedItems();
+  renderAdminFeaturedList();
+  showToast('Öne çıkan içerik eklendi.');
 }
 
-async function deleteCourseItem(id, title) {
-  if (!sb) return;
-  if (!confirm(`"${title}" eğitimini silmek istediğinize emin misiniz?`)) return;
-  const { error } = await sb.from('courses').delete().eq('id', id);
-  if (error) return showToast('Eğitim silinemedi: ' + error.message, true);
-  showToast('Eğitim silindi.');
-  await loadCategoriesAndCourses();
-  populateAdminCourseSelects();
-}
-
-async function deleteLessonItem(id) {
-  if (!sb) return;
-  if (!confirm('Bu dersi silmek istediğinize emin misiniz?')) return;
-  const { error } = await sb.from('lessons').delete().eq('id', id);
-  if (error) return showToast('Ders silinemedi: ' + error.message, true);
-  showToast('Ders silindi.');
-  loadAdminCourseItems();
-}
-
-async function deleteQuizQuestionItem(id) {
-  if (!sb) return;
-  if (!confirm('Bu sınav sorusunu silmek istediğinize emin misiniz?')) return;
-  const { error } = await sb.from('quiz_questions').delete().eq('id', id);
-  if (error) return showToast('Soru silinemedi: ' + error.message, true);
-  showToast('Soru silindi.');
-  refreshQuizCountForSelectedCourse();
-  loadAdminCourseItems();
-}
+async function deleteFeaturedItem(id) {
+  if (!sb || !id) return;
+  const { error } = await sb.from('featured_items').delete().eq('id', id);
+  if (error) {
+    showToast('Öne çıkan içerik silinemedi: ' + error.message, true);
+    return;
+  }
+  if (typeof loadFeaturedItems === 'function') await loadFeaturedItems();
+  renderAdminFeaturedList();
+  showToast('Öne çıkan içerik silindi.');
+    }
