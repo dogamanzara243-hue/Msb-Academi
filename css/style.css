@@ -1,0 +1,89 @@
+/* =========================================================
+   MSB-ACADEMI | ÖZEL STİL VE YAZDIRMA DÜZENİ
+   ========================================================= */
+
+:root {
+  --msb-navy: #0f172a;
+  --msb-blue: #1e3a8a;
+  --msb-accent: #f59e0b;
+  --msb-surface: #f8fafc;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--msb-surface);
+  color: var(--msb-navy);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* Özel İnce Kaydırma Çubuğu */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+/* Modal ve Panel Geçiş Yumuşaklığı */
+[id$="-modal"]:not(.hidden) {
+  animation: msbFadeIn 0.16s ease-out;
+}
+
+@keyframes msbFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Sertifika / Belge Çerçeve Detayı */
+#certificate-modal .cert-paper {
+  background: linear-gradient(180deg, #ffffff 0%, #fcfdff 100%);
+  box-shadow: 0 24px 60px -15px rgba(15, 23, 42, 0.28);
+}
+
+/* Yazdırma ve PDF Kaydetme Kuralları */
+@media print {
+  body > *:not(#certificate-modal) {
+    display: none !important;
+  }
+
+  #certificate-modal {
+    position: static !important;
+    inset: auto !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+  }
+
+  #certificate-modal > div {
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border-width: 3px !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}
