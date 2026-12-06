@@ -3,376 +3,1230 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ms-school | Çevrimiçi Eğitim, Değerlendirme ve Dijital Belgelendirme Portalı</title>
-  <meta name="description" content="Ms-school eğitim platformunda dersleri takip edin, değerlendirme sınavlarına girin ve QR kodlu sertifika veya katılım belgenizi doğrulayın." />
-  <meta name="robots" content="index, follow" />
+  <title>Ms-school | Çevrimiçi Eğitim, Değerlendirme Sınavı ve Dijital Belgelendirme Portalı</title>
+  <meta name="description" content="Ms-school dijital eğitim ve belgelendirme portalı: sivil (T.C.) ve kurumsal (Sicil) eğitim programları, video ve yazılı ders takibi, değerlendirme sınavları ve QR kodlu sertifika / katılım belgesi doğrulama sistemi." />
+  <meta name="keywords" content="Ms-school, dijital eğitim portalı, sertifika doğrulama, katılım belgesi, çevrimiçi ders, değerlendirme sınavı, QR sertifika" />
+  <meta name="author" content="Ms-school" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
   <link rel="canonical" href="https://dogamanzara243-hue.github.io/Ms-school/" />
 
+  <!-- Tarayıcı Sekmesi ve Arama Sonucu İkonu (Favicon) -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M32 14L8 25l24 11 20-9.1V40h4V25L32 14zm-14 17.4V42c0 5.5 6.3 10 14 10s14-4.5 14-10V31.4L32 38l-14-6.6z' fill='%23fbbf24'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M32 14L8 25l24 11 20-9.1V40h4V25L32 14zm-14 17.4V42c0 5.5 6.3 10 14 10s14-4.5 14-10V31.4L32 38l-14-6.6z' fill='%23fbbf24'/%3E%3C/svg%3E" />
+
+  <!-- Open Graph & Sosyal Paylaşım -->
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="tr_TR" />
+  <meta property="og:title" content="Ms-school | Çevrimiçi Eğitim ve Belgelendirme Portalı" />
+  <meta property="og:description" content="Ders modüllerini tamamlayın, değerlendirme sınavına girin ve QR kod ile doğrulanabilir belgenizi oluşturun." />
+  <meta property="og:url" content="https://dogamanzara243-hue.github.io/Ms-school/" />
+  <meta property="og:site_name" content="Ms-school" />
+
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Ms-school | Çevrimiçi Eğitim ve Belgelendirme Portalı" />
+  <meta name="twitter:description" content="Çevrimiçi ders takibi, değerlendirme sınavları ve QR kodlu belge doğrulama sistemi." />
+
+  <script id="seo-jsonld" type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "EducationalOrganization",
+    "name": "Ms-school",
+    "alternateName": "Ms-school Eğitim ve Belgelendirme Portalı",
+    "url": "https://dogamanzara243-hue.github.io/Ms-school/",
+    "description": "Çevrimiçi eğitim, değerlendirme sınavları, katılım belgesi ve sertifikasyon platformu"
+  }
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <link rel="stylesheet" href="css/styles.css?v=1.0.8" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://www.youtube.com/iframe_api"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="css/styles.css?v=1.0.9" />
 </head>
-<body class="bg-slate-50 text-slate-900 antialiased min-h-screen flex flex-col">
+<body class="bg-slate-100 text-slate-900 antialiased min-h-screen flex flex-col">
 
+  <!-- BİLDİRİM KUTUSU -->
   <div id="toast-box" role="status" aria-live="polite"
-    class="hidden fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl shadow-xl text-sm font-semibold bg-slate-900 text-white no-print"></div>
+    class="hidden fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl shadow-xl text-sm font-semibold no-print"></div>
 
+  <!-- YAZDIRMA PORTALI (PDF İMZA ÇİZELGESİ / BELGE) -->
   <div id="print-portal" class="hidden"></div>
 
-  <!-- ÜST BANT -->
-  <header class="sticky top-0 z-30 bg-slate-900 text-white border-b border-slate-800 shadow-sm no-print">
-    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
-      <div class="flex items-center gap-3 min-w-0">
-        <button type="button" onclick="openSidebar()" aria-label="Sol Menüyü Aç"
-          class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-amber-400 shrink-0">
-          <i class="fa-solid fa-bars text-base"></i>
-        </button>
-        <button type="button" onclick="navigateView('home')" class="flex items-center gap-2.5 text-left min-w-0">
-          <span class="w-9 h-9 rounded-xl bg-amber-400 text-slate-950 font-extrabold flex items-center justify-center shrink-0">
+  <!-- SOL AÇILIR MENÜ (MOBİL & ÇEKMECE) -->
+  <div id="sidebar-backdrop" onclick="closeSidebar()" class="fixed inset-0 z-40 hidden bg-slate-950/60 no-print"></div>
+  <aside id="sidebar-drawer" aria-label="Sol Navigasyon Menüsü"
+    class="fixed top-0 left-0 z-50 h-full w-72 max-w-[85vw] bg-slate-900 text-white shadow-2xl transform -translate-x-full transition-transform duration-200 flex flex-col justify-between no-print">
+    <div class="p-5 space-y-5 overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center font-extrabold shrink-0">
             <i class="fa-solid fa-graduation-cap"></i>
-          </span>
-          <span class="font-extrabold text-base sm:text-lg tracking-tight truncate">Ms-school</span>
-        </button>
-      </div>
-
-      <button id="btn-student-login-top" type="button" onclick="openStudentModal()"
-        class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-extrabold shrink-0">
-        Kullanıcı Girişi
-      </button>
-    </div>
-  </header>
-
-  <!-- SOL MENÜ -->
-  <div id="sidebar-backdrop" onclick="closeSidebar()" class="hidden fixed inset-0 z-40 bg-slate-950/60 no-print"></div>
-  <aside id="sidebar-drawer"
-    class="fixed top-0 left-0 z-50 h-full w-72 max-w-[85vw] bg-slate-900 text-white border-r border-slate-800 -translate-x-full transition-transform duration-200 flex flex-col justify-between p-4 no-print">
-    <div class="space-y-4 overflow-y-auto">
-      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
-        <div class="min-w-0">
-          <div class="font-extrabold text-base text-white truncate">Ms-school</div>
-          <div id="sidebar-student-status" class="text-xs text-slate-400 truncate">Oturum kapalı</div>
+          </div>
+          <div class="min-w-0">
+            <div class="font-extrabold text-sm tracking-tight truncate">Ms-school</div>
+            <div id="sidebar-student-status" class="text-[11px] text-slate-400 truncate">Oturum kapalı</div>
+          </div>
         </div>
-        <button type="button" onclick="closeSidebar()" aria-label="Menüyü Kapat"
-          class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 shrink-0">
-          <i class="fa-solid fa-xmark"></i>
+        <button type="button" onclick="closeSidebar()" class="text-slate-400 hover:text-white p-1" aria-label="Menüyü kapat">
+          <i class="fa-solid fa-xmark text-lg"></i>
         </button>
       </div>
 
       <nav class="space-y-1 text-sm">
-        <button type="button" onclick="navigateView('home'); closeSidebar();"
-          class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-slate-800 font-semibold text-left">
-          <i class="fa-solid fa-house w-4 text-amber-400"></i>Ana Sayfa
+        <button type="button" data-tab="home" onclick="switchTab('home'); navigateView('home'); closeSidebar();"
+          class="nav-tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-slate-800 font-semibold text-left">
+          <i class="fa-solid fa-house w-4 text-amber-400"></i><span>Ana Sayfa</span>
         </button>
-        <button type="button" onclick="navigateView('courses'); closeSidebar();"
-          class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-slate-800 font-semibold text-left">
-          <i class="fa-solid fa-book-open w-4 text-sky-400"></i>Eğitimler
+        <button type="button" data-tab="catalog" onclick="switchTab('catalog'); navigateView('courses'); closeSidebar();"
+          class="nav-tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-slate-800 font-semibold text-left">
+          <i class="fa-solid fa-book-open w-4 text-sky-400"></i><span>Eğitimler</span>
         </button>
-        <button id="sidebar-my-certs-btn" type="button" onclick="navigateView('my-certs'); closeSidebar();"
-          class="hidden w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-slate-800 font-semibold text-left">
-          <i class="fa-solid fa-award w-4 text-emerald-400"></i>Belgelerim
+        <button id="sidebar-my-certs-btn" type="button" data-tab="my-certs" onclick="switchTab('my-certs'); navigateView('my-certs'); closeSidebar();"
+          class="nav-tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-slate-800 font-semibold text-left">
+          <i class="fa-solid fa-award w-4 text-emerald-400"></i><span>Belgelerim</span>
         </button>
-        <button type="button" onclick="navigateView('verify'); closeSidebar();"
-          class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-slate-800 font-semibold text-left">
-          <i class="fa-solid fa-qrcode w-4 text-amber-300"></i>Belge Doğrulama
+        <button type="button" data-tab="verify" onclick="switchTab('verify'); navigateView('verify'); closeSidebar();"
+          class="nav-tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-slate-800 font-semibold text-left">
+          <i class="fa-solid fa-qrcode w-4 text-amber-300"></i><span>Belge Doğrulama</span>
         </button>
-        <button type="button" onclick="navigateView('faq'); closeSidebar();"
-          class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-slate-800 font-semibold text-left">
-          <i class="fa-solid fa-circle-question w-4 text-purple-400"></i>SSS
-        </button>
-        <button type="button" onclick="navigateView('contact'); closeSidebar();"
-          class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-slate-800 font-semibold text-left">
-          <i class="fa-solid fa-paper-plane w-4 text-cyan-400"></i>İletişim / Başvuru
-        </button>
-        <button type="button" onclick="navigateView('profile'); closeSidebar();"
-          class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-slate-800 font-semibold text-left">
-          <i class="fa-solid fa-user-gear w-4 text-indigo-400"></i>Profilim
-        </button>
-        <button type="button" onclick="navigateView('admin'); closeSidebar();"
-          class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-slate-800 font-semibold text-left">
-          <i class="fa-solid fa-shield-halved w-4 text-rose-400"></i>Yönetici Paneli
+        <button type="button" data-tab="contact" onclick="switchTab('contact'); navigateView('contact'); closeSidebar();"
+          class="nav-tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-slate-800 font-semibold text-left">
+          <i class="fa-solid fa-paper-plane w-4 text-cyan-400"></i><span>İletişim / Başvuru</span>
         </button>
       </nav>
+
+      <div class="pt-3 border-t border-slate-800 space-y-2">
+        <button type="button" onclick="openStudentModal(); closeSidebar();"
+          class="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-blue-800 hover:bg-blue-700 text-white text-xs font-bold">
+          <i class="fa-solid fa-id-card"></i><span>Kullanıcı Girişi / Profilim</span>
+        </button>
+        <button id="sidebar-logout-btn" type="button" onclick="logoutStudent(); closeSidebar();"
+          class="hidden w-full flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-rose-700 hover:bg-rose-600 text-white text-xs font-bold">
+          <i class="fa-solid fa-right-from-bracket"></i><span>Çıkış Yap</span>
+        </button>
+      </div>
     </div>
 
-    <div class="pt-3 border-t border-slate-800">
-      <button id="sidebar-logout-btn" type="button" onclick="logoutStudent(); closeSidebar();"
-        class="hidden w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-rose-700 hover:bg-rose-600 text-white text-xs font-bold">
-        <i class="fa-solid fa-right-from-bracket"></i>Çıkış Yap
+    <div class="p-4 border-t border-slate-800">
+      <button type="button" data-tab="admin" onclick="openAdminLoginModal(); closeSidebar();"
+        class="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold">
+        <i class="fa-solid fa-user-shield"></i><span>Yönetici Paneli</span>
       </button>
     </div>
   </aside>
 
-  <!-- ANA İÇERİK -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-8">
+  <!-- ÜST BAR -->
+  <header class="bg-slate-950 text-white border-b border-slate-800 sticky top-0 z-30 no-print">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <button type="button" onclick="openSidebar()"
+          class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-amber-400 shrink-0"
+          aria-label="Sol Menüyü Aç">
+          <i class="fa-solid fa-bars text-base"></i>
+        </button>
+        <button type="button" onclick="switchTab('home'); navigateView('home');" class="flex items-center gap-3 text-left min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center font-extrabold text-lg shrink-0">
+            <i class="fa-solid fa-graduation-cap"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="font-extrabold text-base sm:text-lg tracking-tight leading-none truncate">Ms-school</div>
+            <div class="text-[11px] text-slate-400 mt-0.5 hidden sm:block">Eğitim, Katılım Belgesi ve Sertifikasyon Portalı</div>
+          </div>
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span id="active-student-label" class="hidden md:inline-block px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300">
+          Henüz giriş yapılmadı
+        </span>
+        <button id="btn-student-login-top" type="button" onclick="openStudentModal()"
+          class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold transition">
+          Kullanıcı Girişi / Profilim
+        </button>
+        <button id="btn-sb-config" type="button" onclick="openConfigModal()"
+          class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold transition" title="Supabase Bağlantı Ayarları">
+          <i class="fa-solid fa-database"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ÜST REKLAM ALANI -->
+  <div class="max-w-7xl w-full mx-auto px-4 pt-4">
     <div id="ad-slot-top" class="hidden no-print"></div>
+  </div>
 
-    <div id="view-home" class="space-y-8">
-      <section class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
-        <div>
-          <span class="text-xs font-bold uppercase tracking-wider text-amber-600">Vitrin</span>
-          <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900">Ms-school Eğitim ve Belgelendirme Portalı</h1>
+  <!-- ANA GÖVDE -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
+
+    <!-- 1. ANA SAYFA GÖRÜNÜMÜ -->
+    <section id="tab-home" class="space-y-6">
+      <div id="home-hero" class="bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 text-white rounded-3xl p-6 sm:p-10 shadow-lg space-y-4 no-print">
+        <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30 text-xs font-bold">
+          <i class="fa-solid fa-shield-halved"></i> Sivil (T.C.) &amp; Kurumsal (Sicil) Eğitim ve Belgelendirme Sistemi
+        </span>
+        <h1 class="text-2xl sm:text-4xl font-extrabold leading-tight max-w-3xl">
+          Ms-school Eğitim Programları, Değerlendirme Sınavları ve QR Belgelendirme
+        </h1>
+        <p class="text-sm sm:text-base text-slate-300 max-w-3xl leading-relaxed">
+          Yetkili kullanıcı girişi ile videolu ve yazılı dersleri günlük kota kurallarına uygun tamamlayın, değerlendirme sınavını geçin ve QR kod ile doğrulanabilir sertifika veya katılım belgenizi oluşturun.
+        </p>
+        <div class="flex flex-wrap gap-3 pt-2">
+          <button type="button" onclick="switchTab('catalog'); navigateView('courses');"
+            class="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm transition">
+            Eğitimlere Göz At
+          </button>
+          <button type="button" onclick="switchTab('verify'); navigateView('verify');"
+            class="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm transition">
+            Belge Doğrula
+          </button>
+          <button type="button" onclick="switchTab('contact'); navigateView('contact');"
+            class="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm transition">
+            Katılım Başvurusu
+          </button>
         </div>
-        <div id="featured-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm text-slate-500">
-          Öne çıkan içerikler yükleniyor...
+      </div>
+
+      <!-- EĞİTİM MODELİ VE BELGELENDİRME REHBERİ -->
+      <div id="home-seo-info" class="space-y-6 no-print">
+        <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+          <div class="space-y-2">
+            <span class="inline-block px-3 py-1 rounded-full bg-blue-50 text-blue-900 text-xs font-bold">
+              Eğitim Mimarisi ve Belgelendirme Süreci
+            </span>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">
+              Ms-school Çevrimiçi Eğitim, Katılım Belgesi ve Sertifika Portalı
+            </h2>
+            <p class="text-sm text-slate-600 leading-relaxed">
+              Ms-school; çevrimiçi video anlatımlar, yazılı ders modülleri, değerlendirme sınavları ve QR kodlu belge doğrulama altyapısını bir araya getiren kapsamlı eğitim portalıdır. Katılımcılar tanımlı günlük ders kotasına uygun ilerler, sınav barajını geçtiklerinde adlarına özel katılım belgesi veya eğitim sertifikası oluşturabilir ve belge numaraları üzerinden çevrimiçi doğrulama yapabilir.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 text-sm">
+            <article class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+              <div class="text-xs font-extrabold uppercase text-blue-900">Adım 01 • Ders Odası</div>
+              <h3 class="font-extrabold text-slate-900">Kademeli Video ve Ders Takibi</h3>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                Eğitim içeriklerini sıralı olarak inceleyin, günlük ders tamamlama kotası dahilinde ilerlemenizi güvenle kaydedin.
+              </p>
+            </article>
+            <article class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+              <div class="text-xs font-extrabold uppercase text-emerald-800">Adım 02 • Ölçme &amp; Değerlendirme</div>
+              <h3 class="font-extrabold text-slate-900">Çoktan Seçmeli Sınav Sistemi</h3>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                Tüm dersler tamamlandığında kursa özel değerlendirme sınavına girin ve belirlenen geçme puanını hedefleyin.
+              </p>
+            </article>
+            <article class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+              <div class="text-xs font-extrabold uppercase text-amber-700">Adım 03 • Dijital Belge &amp; QR</div>
+              <h3 class="font-extrabold text-slate-900">Yazdırılabilir ve Doğrulanabilir Belge</h3>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                Başarılı tamamlanma sonrası düzenlenen sertifika veya katılım belgesini PDF olarak yazdırın ya da QR kod ile sorgulayın.
+              </p>
+            </article>
+          </div>
         </div>
-      </section>
 
-      <section id="home-courses-section" class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Eğitimler</h2>
-          <div id="category-filter-bar" class="flex flex-wrap gap-2"></div>
+        <!-- SIKÇA SORULAN SORULAR -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+          <h2 class="text-xl font-extrabold text-slate-900">Sıkça Sorulan Sorular (SSS)</h2>
+          <div id="public-faq-list" class="space-y-3 text-sm">
+            <details class="group rounded-xl border border-slate-200 bg-slate-50 p-4" open>
+              <summary class="cursor-pointer font-bold text-slate-900 select-none">
+                Ms-school üzerinden nasıl katılım belgesi veya sertifika alabilirim?
+              </summary>
+              <p class="mt-2 text-xs sm:text-sm text-slate-600 leading-relaxed">
+                Yetkili T.C. veya Sicil numaranızla giriş yaptıktan sonra ilgili eğitimin derslerini tamamlamalı ve değerlendirme sınavında geçme notunu almalısınız. Sınavı geçtiğinizde sistem belgenizi oluşturur; Belgelerim alanından görüntüleyip yazdırabilirsiniz.
+              </p>
+            </details>
+            <details class="group rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <summary class="cursor-pointer font-bold text-slate-900 select-none">
+                Düzenlenen belgelerin geçerliliği nasıl sorgulanır?
+              </summary>
+              <p class="mt-2 text-xs sm:text-sm text-slate-600 leading-relaxed">
+                Her belgenin üzerinde benzersiz bir belge numarası ve doğrulama QR kodu bulunur. Belge Doğrulama sekmesine belge numarasını girerek veya QR kodu taratarak kaydın geçerliliğini anında kontrol edebilirsiniz.
+              </p>
+            </details>
+            <details class="group rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <summary class="cursor-pointer font-bold text-slate-900 select-none">
+                Günlük ders kotası nedir ve nasıl işler?
+              </summary>
+              <p class="mt-2 text-xs sm:text-sm text-slate-600 leading-relaxed">
+                Her eğitim için günlük tamamlanabilecek ders sayısı tanımlanır. Günlük kotanıza ulaştığınızda kalan derslere ertesi gün kaldığınız yerden devam edebilirsiniz.
+              </p>
+            </details>
+          </div>
         </div>
-        <div id="courses-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 text-sm text-slate-500">
-          Eğitimler yükleniyor...
+      </div>
+    </section>
+
+    <!-- 2. EĞİTİM KATALOĞU, DETAY VE DERS ODASI -->
+    <section id="tab-catalog" class="space-y-6">
+      <div id="category-filter-bar" class="hidden bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3 no-print">
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+            Kategoriler <span id="selected-category-label" class="ml-2 text-blue-900 normal-case font-bold">Tüm Kategoriler</span>
+          </div>
+          <button type="button" onclick="filterByCategory('ALL'); resetCategoryFilter();" class="text-xs font-bold text-blue-900 hover:underline">
+            Filtreyi Sıfırla
+          </button>
         </div>
-      </section>
+        <div id="category-chips-box" class="flex flex-wrap gap-2"></div>
+        <div id="category-chips" class="flex flex-wrap gap-2"></div>
+      </div>
 
-      <div id="ad-slot-middle" class="hidden no-print"></div>
+      <div id="courses-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
 
-      <section id="home-faq-section" class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
-        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Sıkça Sorulan Sorular (SSS)</h2>
-        <div id="faq-list" class="space-y-3 text-sm text-slate-600">Sorular yükleniyor...</div>
-      </section>
-
-      <section id="home-contact-section" class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">İletişim ve Katılım Başvurusu</h2>
-          <div class="text-xs text-slate-600">
-            Bildirim Durumu: <span id="tg-status-label" class="font-bold text-amber-700">Kontrol ediliyor...</span>
+      <!-- KURS DETAY PANELİ -->
+      <div id="course-detail-panel" class="hidden bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+          <button type="button" onclick="closeCourseDetail(); backToCoursesCatalog();"
+            class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800">
+            <i class="fa-solid fa-arrow-left mr-1"></i>Eğitimlere Dön
+          </button>
+          <div class="flex items-center gap-2">
+            <span id="detail-audience" class="px-2.5 py-0.5 rounded-full text-xs font-bold"></span>
+            <span id="detail-progress-badge" class="px-3 py-1 rounded-full bg-blue-50 text-blue-900 text-xs font-extrabold"></span>
           </div>
         </div>
 
-        <form id="contact-form" onsubmit="submitContactForm(event)" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-          <div>
-            <label for="cnt-sicil" class="block text-xs font-bold text-slate-700 mb-1">T.C. / Sicil Numarası *</label>
-            <input id="cnt-sicil" type="text" required placeholder="11 haneli T.C. veya Sicil No"
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 uppercase" />
+        <img id="detail-cover-img" src="" alt="" class="hidden w-full max-h-72 object-cover rounded-2xl border border-slate-200" />
+        <img id="detail-cover" src="" alt="" class="hidden w-full max-h-72 object-cover rounded-2xl border border-slate-200" />
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2 space-y-4">
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="detail-category" class="px-3 py-1 rounded-full bg-indigo-50 text-indigo-900 text-xs font-bold"></span>
+              <span id="detail-subtitle" class="px-3 py-1 rounded-full bg-amber-50 text-amber-900 text-xs font-bold"></span>
+            </div>
+            <h2 id="detail-title" class="text-2xl font-extrabold text-slate-900"></h2>
+            <p id="detail-description" class="text-slate-600 text-sm leading-relaxed"></p>
+            <p id="detail-desc" class="text-slate-600 text-sm leading-relaxed"></p>
+
+            <div id="audience-gate-notice" class="hidden p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs sm:text-sm font-bold text-amber-900"></div>
+            <div id="daily-limit-warning" class="hidden p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-sm font-semibold">
+              <i class="fa-solid fa-clock mr-1.5"></i>
+              Bugünkü ders tamamlama limitinize ulaştınız. Kalan derslere yarın devam edebilirsiniz.
+            </div>
+            <div id="daily-limit-notice" class="hidden p-4 rounded-xl bg-sky-50 border border-sky-200 text-xs sm:text-sm font-bold text-sky-900">
+              Bugünkü ders tamamlama kotanıza ulaştınız. Kalan derslere yarın devam edebilirsiniz.
+            </div>
+
+            <div class="space-y-2.5 pt-2">
+              <h3 class="font-bold text-slate-900 text-base">Ders İçerikleri</h3>
+              <div id="detail-lessons-list" class="space-y-2"></div>
+            </div>
           </div>
-          <div>
-            <label for="cnt-rank" class="block text-xs font-bold text-slate-700 mb-1">Rütbe / Unvan</label>
-            <input id="cnt-rank" type="text" placeholder="Örn: Uzman, Sivil, Komiser"
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-4 h-fit">
+            <h3 class="font-bold text-slate-900 text-base">Eğitim &amp; Belge Bilgileri</h3>
+            <div class="space-y-2.5 text-sm">
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-500">Kategori:</span>
+                <span id="detail-category-val" class="font-bold text-slate-900 text-right"></span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-500">Verilecek Belge:</span>
+                <span id="detail-doc-type" class="font-bold text-blue-950 text-right"></span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-500">Tamamlanan:</span>
+                <span id="detail-completed-count" class="font-bold text-slate-900">0 / 0</span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-500">Günlük Limit:</span>
+                <span id="detail-daily-limit" class="font-bold text-slate-900"></span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-500">Bugün Tamamlanan:</span>
+                <span id="detail-today-count" class="font-bold text-slate-900"></span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-500">Geçme Notu:</span>
+                <span id="detail-pass-score" class="font-bold text-slate-900"></span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-500">Sınav Hakkı:</span>
+                <span id="detail-quiz-attempts" class="font-bold text-slate-900"></span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-500">Belge Geçerlilik:</span>
+                <span id="detail-validity" class="font-bold text-slate-900"></span>
+              </div>
+            </div>
+
+            <div class="pt-2 space-y-2.5">
+              <button id="btn-start-classroom" type="button" onclick="openClassroom()"
+                class="w-full py-2.5 px-4 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-sm">
+                Derse Başla / Devam Et
+              </button>
+              <button id="btn-open-quiz" type="button" onclick="openQuizModal()" disabled
+                class="w-full py-2.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 disabled:text-slate-500 text-white font-bold text-sm">
+                Değerlendirme Sınavına Gir
+              </button>
+              <button id="btn-view-cert" type="button" onclick="openCertificateForCurrentCourse()"
+                class="hidden w-full py-2.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm">
+                <i class="fa-solid fa-award mr-1"></i>Belgeyi Görüntüle / Yazdır
+              </button>
+            </div>
           </div>
-          <div>
-            <label for="cnt-fullname" class="block text-xs font-bold text-slate-700 mb-1">Ad Soyad *</label>
-            <input id="cnt-fullname" type="text" required placeholder="Adınız Soyadınız"
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
-          </div>
-          <div>
-            <label for="cnt-type" class="block text-xs font-bold text-slate-700 mb-1">Talep Türü</label>
-            <select id="cnt-type" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white">
-              <option value="Eğitim Katılım Başvurusu">Eğitim Katılım Başvurusu</option>
-              <option value="T.C. / Sicil İzin Talebi">T.C. / Sicil İzin Talebi</option>
-              <option value="Soru / Destek">Soru / Destek</option>
-            </select>
-          </div>
-          <div>
-            <label for="cnt-email" class="block text-xs font-bold text-slate-700 mb-1">E-posta</label>
-            <input id="cnt-email" type="email" placeholder="ornek@eposta.com"
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
-          </div>
-          <div>
-            <label for="cnt-phone" class="block text-xs font-bold text-slate-700 mb-1">Telefon</label>
-            <input id="cnt-phone" type="text" placeholder="05xx xxx xx xx"
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
-          </div>
-          <div class="md:col-span-2">
-            <label for="cnt-bio" class="block text-xs font-bold text-slate-700 mb-1">Birim / Kısa Not</label>
-            <input id="cnt-bio" type="text" placeholder="Birim veya kısa not"
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
-          </div>
-          <div class="md:col-span-2">
-            <label for="cnt-message" class="block text-xs font-bold text-slate-700 mb-1">Mesajınız / Gerekçeniz *</label>
-            <textarea id="cnt-message" rows="3" required placeholder="Mesajınızı yazın..."
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300"></textarea>
-          </div>
-          <div class="md:col-span-2 flex justify-end">
-            <button type="submit" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm">
-              Gönder ve Kaydet
+        </div>
+      </div>
+
+      <!-- DERS ODASI / SINIF EKRANI -->
+      <div id="classroom-panel" class="hidden bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="closeClassroom()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800">
+              <i class="fa-solid fa-arrow-left mr-1"></i>Eğitime Dön
+            </button>
+            <button id="btn-prev-lesson" type="button" onclick="goToAdjacentLesson(-1)"
+              class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-xs font-bold text-slate-800">
+              <i class="fa-solid fa-chevron-left mr-1"></i>Önceki Ders
+            </button>
+            <button id="btn-next-lesson" type="button" onclick="goToAdjacentLesson(1)"
+              class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-xs font-bold text-slate-800">
+              Sonraki Ders<i class="fa-solid fa-chevron-right ml-1"></i>
             </button>
           </div>
-        </form>
-      </section>
-    </div>
+          <div class="flex items-center gap-3">
+            <span id="classroom-lesson-counter" class="text-xs font-extrabold text-blue-900 bg-blue-50 px-3 py-1 rounded-full"></span>
+            <span id="classroom-quota-info" class="text-xs font-bold text-slate-600"></span>
+          </div>
+        </div>
 
-    <section id="view-courses" class="hidden bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 class="text-xl font-extrabold">Tüm Eğitimler</h2>
-        <div id="courses-tab-category-bar" class="flex flex-wrap gap-2"></div>
+        <h2 id="classroom-lesson-title" class="text-xl font-extrabold text-slate-900"></h2>
+
+        <div id="classroom-video-box" class="hidden space-y-2">
+          <div id="classroom-video-container" class="aspect-video w-full rounded-2xl overflow-hidden bg-black border border-slate-200">
+            <div id="yt-player-target" class="w-full h-full"></div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+            <span>Videoyu sonuna kadar izlediğinizde ders otomatik tamamlanır.</span>
+            <span id="video-watch-status" class="font-bold text-amber-800">İleri sarma kapalı</span>
+          </div>
+        </div>
+
+        <div id="classroom-text-content" class="prose max-w-none text-slate-700 text-sm sm:text-base leading-relaxed whitespace-pre-line bg-slate-50 p-5 rounded-2xl border border-slate-200"></div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200">
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="goToAdjacentLesson(-1)" id="btn-prev-lesson-bottom"
+              class="px-3.5 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 disabled:opacity-40 text-xs sm:text-sm font-bold text-slate-800">
+              <i class="fa-solid fa-chevron-left mr-1"></i>Önceki Ders
+            </button>
+            <button type="button" onclick="goToAdjacentLesson(1)" id="btn-next-lesson-bottom"
+              class="px-3.5 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 disabled:opacity-40 text-xs sm:text-sm font-bold text-slate-800">
+              Sonraki Ders<i class="fa-solid fa-chevron-right ml-1"></i>
+            </button>
+          </div>
+          <button id="btn-complete-lesson" type="button" onclick="completeCurrentLesson(false)"
+            class="px-5 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 disabled:text-slate-600 text-white font-bold text-sm transition">
+            <i class="fa-solid fa-check-circle mr-1.5"></i>Dersi Tamamlandı Olarak İşaretle
+          </button>
+        </div>
       </div>
-      <div id="courses-tab-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
     </section>
 
-    <section id="view-course-detail" class="hidden bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5">
-      <div id="course-detail-content"></div>
-    </section>
+    <!-- ORTA REKLAM ALANI -->
+    <div id="ad-slot-middle" class="hidden no-print"></div>
 
-    <section id="view-classroom" class="hidden bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5">
-      <div id="classroom-content"></div>
-    </section>
-
-    <section id="view-my-certs" class="hidden bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
-      <div class="flex items-center justify-between gap-2">
-        <h2 class="text-xl font-extrabold">Belgelerim</h2>
-        <button type="button" onclick="loadMyCertificates()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold">
-          Yenile
+    <!-- 3. BELGELERİM SEKMESİ -->
+    <section id="tab-my-certs" class="hidden bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <div>
+          <h2 class="text-xl font-extrabold text-slate-900">Belgelerim</h2>
+          <p class="text-xs text-slate-500">T.C. veya Sicil numaranıza tanımlanmış sertifika ve katılım belgeleriniz.</p>
+        </div>
+        <button type="button" onclick="loadMyCertificates()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800">
+          <i class="fa-solid fa-rotate mr-1"></i>Yenile
         </button>
       </div>
-      <div id="my-certs-list" class="space-y-3 text-sm text-slate-600">Belgeler yükleniyor...</div>
+      <div id="my-certs-list" class="space-y-3 text-sm"></div>
     </section>
 
-    <section id="view-verify" class="hidden bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
-      <h2 class="text-xl font-extrabold">Belge Doğrulama</h2>
-      <div class="flex flex-col sm:flex-row gap-2.5 max-w-xl">
-        <input id="verify-cert-input" type="text" placeholder="Belge Numarası"
-          class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm uppercase" />
-        <button type="button" onclick="verifyCertificate()" class="px-5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-sm font-bold">
-          Doğrula
+    <!-- 4. BELGE DOĞRULAMA SEKMESİ -->
+    <section id="tab-verify" class="hidden bg-white border border-slate-200 rounded-2xl p-6 shadow-sm max-w-2xl mx-auto space-y-4">
+      <h2 class="text-xl font-extrabold text-slate-900">Ms-school Belge Doğrulama</h2>
+      <p class="text-sm text-slate-600">Belge üzerindeki numara ile veya QR kodu okutarak sertifika / katılım belgesi geçerliliğini doğrulayın.</p>
+      <form onsubmit="verifyCertificate(event)" class="flex flex-col sm:flex-row gap-2.5">
+        <input id="verify-cert-input" type="text" required placeholder="Örn: MSB-2026-123456"
+          class="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 text-sm uppercase" />
+        <button type="submit" class="px-5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-sm">
+          Sorgula
         </button>
+      </form>
+      <div id="verify-result-box" class="hidden pt-2"></div>
+    </section>
+
+    <!-- 5. İLETİŞİM / BAŞVURU SEKMESİ -->
+    <section id="tab-contact" class="hidden bg-white border border-slate-200 rounded-2xl p-6 shadow-sm max-w-2xl mx-auto space-y-4">
+      <h2 class="text-xl font-extrabold text-slate-900">İletişim, Eğitim Başvurusu ve Destek</h2>
+      <p class="text-sm text-slate-600">
+        T.C. / Sicil kaydı, eğitim erişim talebi veya sorularınız için bilgilerinizi ve gerekçenizi iletebilirsiniz.
+      </p>
+      <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
+        Telegram Bildirim Durumu: <span id="tg-status-label" class="font-bold">Kontrol ediliyor...</span>
       </div>
-      <div id="verify-result" class="text-sm text-slate-600"></div>
-    </section>
-
-    <section id="view-faq" class="hidden bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
-      <h2 class="text-xl font-extrabold">Sıkça Sorulan Sorular (SSS)</h2>
-      <div id="faq-tab-list" class="space-y-3 text-sm text-slate-600"></div>
-    </section>
-
-    <section id="view-contact" class="hidden bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
-      <h2 class="text-xl font-extrabold">İletişim ve Başvuru</h2>
-      <div id="contact-tab-mount"></div>
-    </section>
-
-    <section id="view-profile" class="hidden bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4 max-w-2xl">
-      <h2 class="text-xl font-extrabold">Profil Bilgilerim</h2>
-      <div id="profile-login-notice" class="hidden p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold">
-        Profil bilgilerinizi düzenlemek için önce Kullanıcı Girişi yapmalısınız.
-      </div>
-      <form id="profile-form" onsubmit="updateProfileDetails(event)" class="space-y-3 text-sm">
+      <form onsubmit="sendContactQuestion(event)" class="space-y-3">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label for="prf-sicil" class="block text-xs font-bold text-slate-700 mb-1">T.C. / Sicil No</label>
-            <input id="prf-sicil" type="text" readonly class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-100 uppercase" />
+            <label class="block text-xs font-bold text-slate-700 mb-1">Ad Soyad *</label>
+            <input id="cnt-name" type="text" required placeholder="Adınız Soyadınız"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
           </div>
           <div>
-            <label for="prf-rank" class="block text-xs font-bold text-slate-700 mb-1">Rütbe / Unvan</label>
-            <input id="prf-rank" type="text" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+            <label class="block text-xs font-bold text-slate-700 mb-1">Rütbe / Unvan</label>
+            <input id="cnt-rank" type="text" placeholder="Örn: Başkomiser, Uzman, Sivil..."
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">T.C. Kimlik No / Sicil Numarası</label>
+            <input id="cnt-sicil" type="text" placeholder="Örn: 2025-B.19 veya 11 haneli T.C."
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm uppercase" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Birim / Görev Yeri</label>
+            <input id="cnt-bio" type="text" placeholder="Örn: Bilgi İşlem / Eğitim Şube"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">E-posta</label>
+            <input id="cnt-email" type="email" placeholder="ornek@eposta.com"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Telefon Numarası</label>
+            <input id="cnt-phone" type="tel" placeholder="05XX XXX XX XX"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
           </div>
         </div>
         <div>
-          <label for="prf-fullname" class="block text-xs font-bold text-slate-700 mb-1">Ad Soyad *</label>
-          <input id="prf-fullname" type="text" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label for="prf-email" class="block text-xs font-bold text-slate-700 mb-1">E-posta</label>
-            <input id="prf-email" type="email" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
-          </div>
-          <div>
-            <label for="prf-phone" class="block text-xs font-bold text-slate-700 mb-1">Telefon</label>
-            <input id="prf-phone" type="text" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
-          </div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Başvuru / Soru Konusu *</label>
+          <input id="cnt-topic" type="text" required placeholder="Örn: Eğitime Katılım Talebi / Sicil İzni"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
         </div>
         <div>
-          <label for="prf-bio" class="block text-xs font-bold text-slate-700 mb-1">Birim / Kısa Not</label>
-          <textarea id="prf-bio" rows="2" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300"></textarea>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Katılım Gerekçeniz veya Mesajınız *</label>
+          <textarea id="cnt-message" rows="4" required placeholder="Eğitime neden katılmak istediğinizi veya sorunuzu yazın..."
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"></textarea>
         </div>
-        <button type="submit" class="px-5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-sm font-bold">
-          Bilgileri Kaydet
+        <button type="submit" class="px-5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-sm">
+          <i class="fa-solid fa-paper-plane mr-1.5"></i>Başvuruyu / Mesajı Gönder
         </button>
       </form>
     </section>
 
-    <section id="view-admin" class="hidden space-y-6">
-      <div id="admin-lock-box" class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm max-w-md space-y-3">
-        <h2 class="text-xl font-extrabold">Yönetici Girişi</h2>
-        <form onsubmit="unlockAdminPanel(event)" class="space-y-3">
-          <input id="adm-email" type="email" placeholder="Yönetici E-posta (Supabase Auth)"
-            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
-          <input id="adm-password" type="password" required placeholder="Yönetici Şifresi"
-            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
-          <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold">
-            Panele Gir
+    <!-- 6. YÖNETİCİ PANELİ -->
+    <section id="tab-admin" class="hidden space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900 text-white rounded-2xl p-5">
+        <div>
+          <h2 class="text-xl font-extrabold">Ms-school Yönetici Paneli</h2>
+          <p class="text-xs text-slate-300">Başvurular, reklamlar, SSS, izinli kullanıcılar, katılım takibi, eğitim/belge ayarları, ders ve soru yönetimi.</p>
+        </div>
+        <button type="button" onclick="lockAdmin()" class="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-xs font-bold">
+          <i class="fa-solid fa-lock mr-1"></i>Paneli Kilitle
+        </button>
+      </div>
+
+      <!-- GELEN BAŞVURU VE SORULAR -->
+      <div class="bg-sky-50 border border-sky-200 rounded-2xl p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-extrabold text-sky-950 text-base">
+              <i class="fa-solid fa-inbox mr-1.5"></i>Gelen Katılım Başvuruları ve Sorular
+            </h3>
+            <p class="text-xs text-sky-900/80">Başvuranların bilgilerini inceleyin; tek tıkla izin listesine ekleyin.</p>
+          </div>
+          <button type="button" onclick="loadSupportMessages()" class="px-3 py-1.5 rounded-xl bg-white border border-sky-300 text-xs font-bold text-sky-950 hover:bg-sky-100">
+            <i class="fa-solid fa-rotate mr-1"></i>Listeyi Yenile
+          </button>
+        </div>
+        <div id="admin-support-list" class="space-y-2.5 text-xs"></div>
+      </div>
+
+      <!-- REKLAM / SPONSOR YÖNETİMİ -->
+      <div class="bg-purple-50 border border-purple-200 rounded-2xl p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-extrabold text-purple-950 text-base">
+              <i class="fa-solid fa-rectangle-ad mr-1.5"></i>Reklam / Duyuru Alanları Yönetimi
+            </h3>
+            <p class="text-xs text-purple-900/80">Üst, orta ve alt reklam alanlarına görsel ekleyebilir, yan yana sütun sayısını ve görsel boyutunu ayarlayabilirsiniz.</p>
+          </div>
+          <span id="admin-ads-count-badge" class="px-3 py-1 rounded-full bg-purple-900 text-white text-xs font-bold">0 Reklam</span>
+        </div>
+
+        <form onsubmit="addAdBanner(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <select id="adm-ad-pos" class="px-3 py-2 rounded-xl border border-purple-300 bg-white text-xs sm:text-sm font-semibold">
+            <option value="top">Üst Alan</option>
+            <option value="middle">Orta Alan</option>
+            <option value="bottom">Alt Alan</option>
+          </select>
+          <input id="adm-ad-title" type="text" required placeholder="Reklam / Duyuru Başlığı"
+            class="px-3 py-2 rounded-xl border border-purple-300 bg-white text-xs sm:text-sm" />
+          <input id="adm-ad-img" type="url" required placeholder="Görsel URL (https://...)"
+            class="px-3 py-2 rounded-xl border border-purple-300 bg-white text-xs sm:text-sm" />
+          <input id="adm-ad-link" type="url" placeholder="Hedef Link (isteğe bağlı)"
+            class="px-3 py-2 rounded-xl border border-purple-300 bg-white text-xs sm:text-sm" />
+          <button type="submit" class="px-4 py-2 rounded-xl bg-purple-900 hover:bg-purple-800 text-white font-bold text-xs sm:text-sm">
+            <i class="fa-solid fa-plus mr-1"></i>Reklam Ekle
+          </button>
+        </form>
+
+        <div class="bg-white/80 border border-purple-200 rounded-xl p-3.5 space-y-3">
+          <div class="text-xs font-extrabold text-purple-950">Alan Başına Yan Yana Görünüm (Sütun) ve Görsel Boyutu</div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div class="p-2.5 rounded-lg bg-white border border-purple-100 space-y-2">
+              <div class="font-bold text-slate-800">Üst Alan</div>
+              <div class="grid grid-cols-2 gap-2">
+                <select id="adm-ad-cols-top" class="px-2 py-1.5 rounded-lg border border-slate-300 font-semibold">
+                  <option value="1">1 Yan Yana</option>
+                  <option value="2">2 Yan Yana</option>
+                  <option value="3">3 Yan Yana</option>
+                </select>
+                <select id="adm-ad-size-top" class="px-2 py-1.5 rounded-lg border border-slate-300 font-semibold">
+                  <option value="sm">Küçük Boy</option>
+                  <option value="md">Orta Boy</option>
+                  <option value="lg">Büyük Boy</option>
+                </select>
+              </div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-white border border-purple-100 space-y-2">
+              <div class="font-bold text-slate-800">Orta Alan</div>
+              <div class="grid grid-cols-2 gap-2">
+                <select id="adm-ad-cols-middle" class="px-2 py-1.5 rounded-lg border border-slate-300 font-semibold">
+                  <option value="1">1 Yan Yana</option>
+                  <option value="2">2 Yan Yana</option>
+                  <option value="3">3 Yan Yana</option>
+                </select>
+                <select id="adm-ad-size-middle" class="px-2 py-1.5 rounded-lg border border-slate-300 font-semibold">
+                  <option value="sm">Küçük Boy</option>
+                  <option value="md">Orta Boy</option>
+                  <option value="lg">Büyük Boy</option>
+                </select>
+              </div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-white border border-purple-100 space-y-2">
+              <div class="font-bold text-slate-800">Alt Alan</div>
+              <div class="grid grid-cols-2 gap-2">
+                <select id="adm-ad-cols-bottom" class="px-2 py-1.5 rounded-lg border border-slate-300 font-semibold">
+                  <option value="1">1 Yan Yana</option>
+                  <option value="2">2 Yan Yana</option>
+                  <option value="3">3 Yan Yana</option>
+                </select>
+                <select id="adm-ad-size-bottom" class="px-2 py-1.5 rounded-lg border border-slate-300 font-semibold">
+                  <option value="sm">Küçük Boy</option>
+                  <option value="md">Orta Boy</option>
+                  <option value="lg">Büyük Boy</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div class="flex justify-end">
+            <button type="button" onclick="saveAdLayoutSettings()" class="px-4 py-1.5 rounded-lg bg-purple-800 hover:bg-purple-900 text-white text-xs font-bold">
+              <i class="fa-solid fa-check mr-1"></i>Yerleşim Ayarını Uygula
+            </button>
+          </div>
+        </div>
+
+        <div id="admin-ads-list" class="space-y-2 text-xs"></div>
+      </div>
+
+      <!-- KATEGORİ YÖNETİMİ -->
+      <div class="bg-amber-50 border border-amber-200 rounded-2xl p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-extrabold text-amber-950 text-base">
+              <i class="fa-solid fa-layer-group mr-1.5"></i>Eğitim Kategorileri Yönetimi
+            </h3>
+            <p class="text-xs text-amber-900/80">Yeni kategori ekleyebilir veya mevcut kategorileri silebilirsiniz.</p>
+          </div>
+          <span id="admin-cat-count-badge" class="px-3 py-1 rounded-full bg-amber-900 text-white text-xs font-bold">0 Kategori</span>
+        </div>
+
+        <form onsubmit="addCategory(event)" class="flex flex-col sm:flex-row gap-2.5">
+          <input id="adm-cat-name" type="text" required placeholder="Yeni kategori adı (Örn: Siber Güvenlik, Hukuk...)"
+            class="flex-1 px-3.5 py-2 rounded-xl border border-amber-300 bg-white text-sm" />
+          <button type="submit" class="px-4 py-2 rounded-xl bg-amber-900 hover:bg-amber-950 text-white font-bold text-sm">
+            <i class="fa-solid fa-plus mr-1"></i>Kategori Ekle
+          </button>
+        </form>
+
+        <div id="admin-categories-list" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- SIKÇA SORULAN SORULAR (SSS) YÖNETİMİ -->
+      <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-extrabold text-emerald-950 text-base">
+              <i class="fa-solid fa-circle-question mr-1.5"></i>Sıkça Sorulan Sorular (SSS) Yönetimi
+            </h3>
+            <p class="text-xs text-emerald-900/80">Ana sayfada görünecek yeni soru ve cevap ekleyebilir veya mevcut soruları silebilirsiniz.</p>
+          </div>
+          <span id="admin-faq-count-badge" class="px-3 py-1 rounded-full bg-emerald-900 text-white text-xs font-bold">0 Soru</span>
+        </div>
+
+        <form onsubmit="addFaqItem(event)" class="space-y-3 text-sm">
+          <input id="adm-faq-question" type="text" required placeholder="Soru (Örn: Sınav hakkım biterse ne yapmalıyım?) *"
+            class="w-full px-3.5 py-2 rounded-xl border border-emerald-300 bg-white" />
+          <textarea id="adm-faq-answer" rows="2" required placeholder="Cevap metni *"
+            class="w-full px-3.5 py-2 rounded-xl border border-emerald-300 bg-white"></textarea>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-sm">
+            <i class="fa-solid fa-plus mr-1"></i>SSS Ekle
+          </button>
+        </form>
+
+        <div id="admin-faq-list" class="space-y-2 text-xs"></div>
+      </div>
+
+      <!-- İZİNLİ T.C. / SİCİL YÖNETİMİ -->
+      <div class="bg-blue-50 border border-blue-200 rounded-2xl p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-extrabold text-blue-950 text-base">
+              <i class="fa-solid fa-user-check mr-1.5"></i>Sisteme Girebilecek İzinli T.C. / Sicil Numaraları
+            </h3>
+            <p class="text-xs text-blue-900/80">Tekli veya toplu T.C. / Sicil ekleyebilir, TXT olarak indirebilir ya da listeden çıkarabilirsiniz.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="exportAllowedStudentsTxt()"
+              class="px-3 py-1 rounded-full bg-white hover:bg-blue-100 text-blue-950 border border-blue-300 text-xs font-bold">
+              <i class="fa-solid fa-download mr-1"></i>TXT İndir
+            </button>
+            <span id="allowed-count-badge" class="px-3 py-1 rounded-full bg-blue-900 text-white text-xs font-bold">0 İzinli Kişi</span>
+          </div>
+        </div>
+
+        <form onsubmit="addAllowedStudent(event)" class="grid grid-cols-1 sm:grid-cols-5 gap-3">
+          <input id="adm-allow-sicil" type="text" required placeholder="T.C. veya Sicil No"
+            class="px-3.5 py-2 rounded-xl border border-blue-300 bg-white text-sm uppercase" />
+          <input id="adm-allow-rank" type="text" placeholder="Rütbe / Unvan"
+            class="px-3.5 py-2 rounded-xl border border-blue-300 bg-white text-sm" />
+          <input id="adm-allow-name" type="text" placeholder="Ad Soyad (isteğe bağlı)"
+            class="px-3.5 py-2 rounded-xl border border-blue-300 bg-white text-sm" />
+          <select id="adm-allow-type" class="px-3 py-2 rounded-xl border border-blue-300 bg-white text-xs sm:text-sm font-semibold">
+            <option value="auto">Otomatik Tür</option>
+            <option value="civil">Sivil (T.C.)</option>
+            <option value="corporate">Kurumsal (Sicil)</option>
+          </select>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-sm">
+            <i class="fa-solid fa-plus mr-1"></i>Tekli Ekle
+          </button>
+        </form>
+
+        <form onsubmit="addBulkAllowedStudents(event)" class="space-y-2 pt-2 border-t border-blue-200/70">
+          <label class="block text-xs font-bold text-blue-950">
+            Toplu Ekleme (Her satıra bir kişi: <span class="font-normal">SICIL_VEYA_TC - AD SOYAD - RUTBE</span>)
+          </label>
+          <textarea id="adm-bulk-sicil" rows="4" required
+            placeholder="2025-A.01 - Ahmet Yılmaz - Başkomiser&#10;12345678901 - Ayşe Demir - Sivil&#10;2025-A.03"
+            class="w-full px-3.5 py-2 rounded-xl border border-blue-300 bg-white text-xs sm:text-sm font-mono"></textarea>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-white font-bold text-xs sm:text-sm">
+            <i class="fa-solid fa-users-plus mr-1"></i>Toplu Listeyi Kaydet
+          </button>
+        </form>
+
+        <div id="allowed-students-list" class="flex flex-wrap gap-2 text-xs"></div>
+      </div>
+
+      <!-- HANGİ EĞİTİME KİM KATILMIŞ + FİLTRELİ & 20'ŞERLİ PDF ÇİZELGESİ -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-extrabold text-slate-900 text-base">
+            <i class="fa-solid fa-users-viewfinder mr-1.5 text-indigo-700"></i>Hangi Eğitime Kim Katılmış (İlerleme, Sınav &amp; Belge Takibi)
+          </h3>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="exportTrackingPdf()"
+              class="px-3.5 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold">
+              <i class="fa-solid fa-file-pdf mr-1"></i>Seçili Filtre İçin PDF Çizelgesi Al
+            </button>
+            <button type="button" onclick="loadAdminTracking()"
+              class="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800">
+              <i class="fa-solid fa-rotate mr-1"></i>Takibi Yenile
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs">
+          <div>
+            <label for="adm-track-search" class="block font-bold text-slate-700 mb-1">İsim veya T.C./Sicil Ara</label>
+            <input id="adm-track-search" type="text" oninput="onTrackingFilterChange(false)" placeholder="Sicil, T.C. veya Ad Soyad..."
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white font-semibold text-slate-900" />
+          </div>
+          <div>
+            <label for="adm-track-course-filter" class="block font-bold text-slate-700 mb-1">Eğitim Filtresi</label>
+            <select id="adm-track-course-filter" onchange="onTrackingFilterChange(false)"
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white font-semibold text-slate-900">
+              <option value="ALL">Tüm Eğitimler</option>
+            </select>
+          </div>
+          <div>
+            <label for="adm-track-status-filter" class="block font-bold text-slate-700 mb-1">Katılım Durumu</label>
+            <select id="adm-track-status-filter" onchange="onTrackingFilterChange(false)"
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white font-semibold text-slate-900">
+              <option value="ALL">Tümü (İlk Başlayan + Devam Eden + Bitiren)</option>
+              <option value="new">Sadece Eğitime İlk Defa Başlayanlar</option>
+              <option value="in_progress">Sadece Eğitime Devam Edenler</option>
+              <option value="completed">Sadece Eğitimi Bitirenler</option>
+            </select>
+          </div>
+          <div>
+            <label for="adm-track-batch-filter" class="block font-bold text-slate-700 mb-1">20'şerli Grup Sırası</label>
+            <select id="adm-track-batch-filter" onchange="renderTrackingTableAndSummary()"
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white font-semibold text-slate-900">
+              <option value="ALL">Tüm 20'lik Gruplar</option>
+            </select>
+          </div>
+          <div class="flex flex-col justify-center">
+            <span class="font-bold text-slate-500">Aktif Görünüm &amp; Kişi Sayısı</span>
+            <span id="adm-track-filter-summary" class="font-extrabold text-blue-950 mt-0.5">0 Kayıt</span>
+          </div>
+        </div>
+
+        <div id="admin-tracking-box" class="overflow-x-auto text-xs"></div>
+      </div>
+
+      <!-- YENİ EĞİTİM / SERTİFİKA / KATILIM BELGESİ EKLEME -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+        <h3 class="font-extrabold text-slate-900 text-base">
+          <i class="fa-solid fa-folder-plus mr-1.5 text-blue-900"></i>Yeni Eğitim ve Belge Şablonu Oluştur
+        </h3>
+        <form onsubmit="createCourse(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
+          <input id="adm-course-title" type="text" required placeholder="Eğitim Adı *"
+            class="px-3.5 py-2 rounded-xl border border-slate-300" />
+          <select id="adm-course-category" required class="px-3.5 py-2 rounded-xl border border-slate-300 admin-category-select"></select>
+          <select id="adm-course-audience" class="px-3.5 py-2 rounded-xl border border-slate-300 font-semibold">
+            <option value="all">Hedef Kitle: Herkese Açık (all)</option>
+            <option value="civil">Hedef Kitle: Sivil - T.C. (civil)</option>
+            <option value="corporate">Hedef Kitle: Kurumsal - Sicil (corporate)</option>
+          </select>
+          <input id="adm-course-cover" type="url" placeholder="Kapak Resmi URL (https://...)"
+            class="px-3.5 py-2 rounded-xl border border-slate-300" />
+          <select id="adm-course-doctype" class="px-3.5 py-2 rounded-xl border border-slate-300 font-semibold">
+            <option value="Eğitim Sertifikası">Eğitim Sertifikası</option>
+            <option value="Katılım Belgesi">Katılım Belgesi</option>
+          </select>
+          <input id="adm-course-limit" type="number" min="1" max="50" value="2" required placeholder="Günlük Ders Limiti *"
+            class="px-3.5 py-2 rounded-xl border border-slate-300" />
+          <input id="adm-course-pass" type="number" min="1" max="100" value="70" required placeholder="Sınav Geçme Notu *"
+            class="px-3.5 py-2 rounded-xl border border-slate-300" />
+          <input id="adm-course-attempts" type="number" min="1" max="20" value="3" required placeholder="Maksimum Sınav Hakkı *"
+            class="px-3.5 py-2 rounded-xl border border-slate-300" />
+          <input id="adm-course-validity" type="text" value="3 Yıl" placeholder="Belge Geçerlilik Süresi"
+            class="px-3.5 py-2 rounded-xl border border-slate-300" />
+          <input id="adm-course-orgtop" type="text" value="Ms-school" placeholder="Belge Üst Kurum Adı"
+            class="px-3.5 py-2 rounded-xl border border-slate-300" />
+          <input id="adm-course-orgsub" type="text" value="EĞİTİM VE BELGELENDİRME MERKEZİ" placeholder="Belge Sağ Üst Birim Başlığı"
+            class="px-3.5 py-2 rounded-xl border border-slate-300" />
+          <input id="adm-course-certheading" type="text" placeholder="Belge Ana Başlığı (boşsa otomatik)"
+            class="px-3.5 py-2 rounded-xl border border-slate-300" />
+          <input id="adm-course-signer" type="text" value="Ms-school Yönetimi" placeholder="İmza Yetkilisi Ad Soyad"
+            class="px-3.5 py-2 rounded-xl border border-slate-300" />
+          <input id="adm-course-auth" type="text" value="Eğitim Koordinatörlüğü" placeholder="Yetkili Unvanı"
+            class="px-3.5 py-2 rounded-xl border border-slate-300 lg:col-span-2" />
+          <textarea id="adm-course-certbody" rows="2" placeholder="Belge Metni Şablonu ({TARIH}, {EGITIM_ADI}, {AD_SOYAD} kullanabilirsiniz)"
+            class="px-3.5 py-2 rounded-xl border border-slate-300 lg:col-span-3"></textarea>
+          <textarea id="adm-course-desc" rows="2" required placeholder="Eğitim Açıklaması *"
+            class="px-3.5 py-2 rounded-xl border border-slate-300 lg:col-span-3"></textarea>
+          <button type="submit" class="lg:col-span-3 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold">
+            <i class="fa-solid fa-plus-circle mr-1"></i>Eğitimi Kaydet
           </button>
         </form>
       </div>
 
-      <div id="admin-workspace" class="hidden space-y-6">
-        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900 text-white rounded-2xl p-4">
-          <div class="font-extrabold text-sm sm:text-base">Ms-school Yönetim Paneli</div>
-          <button type="button" onclick="lockAdminPanel()" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">
-            Kilitle
-          </button>
+      <!-- DERS & SINAV SORUSU EKLEME -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+          <h3 class="font-extrabold text-slate-900 text-base">
+            <i class="fa-solid fa-video mr-1.5 text-indigo-700"></i>Kursa Ders / Video Ekle
+          </h3>
+          <form onsubmit="createLesson(event)" class="space-y-3 text-sm">
+            <select id="adm-lesson-course" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 admin-course-select"></select>
+            <div class="grid grid-cols-3 gap-2">
+              <input id="adm-lesson-title" type="text" required placeholder="Ders Başlığı *"
+                class="col-span-2 px-3.5 py-2 rounded-xl border border-slate-300" />
+              <input id="adm-lesson-order" type="number" min="1" value="1" required placeholder="Sıra"
+                class="px-3.5 py-2 rounded-xl border border-slate-300" />
+            </div>
+            <input id="adm-lesson-video" type="url" placeholder="YouTube Video Linki (isteğe bağlı)"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300" />
+            <textarea id="adm-lesson-text" rows="4" required placeholder="Ders Metni / İçeriği *"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300"></textarea>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-white font-bold">
+              <i class="fa-solid fa-plus-circle mr-1"></i>Dersi Kaydet
+            </button>
+          </form>
         </div>
-        <div id="adm-ads-mount"></div>
-        <div id="adm-approval-mount"></div>
-        <div id="adm-requests-mount"></div>
-        <div id="adm-categories-mount"></div>
-        <div id="adm-allowlist-mount"></div>
-        <div id="adm-tracking-mount"></div>
-        <div id="adm-new-course-mount"></div>
-        <div id="adm-new-lesson-mount"></div>
-        <div id="adm-quiz-mount"></div>
-        <div id="adm-manage-mount"></div>
-        <div id="adm-faq-mount"></div>
-        <div id="adm-featured-mount"></div>
+
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="font-extrabold text-slate-900 text-base">
+              <i class="fa-solid fa-circle-question mr-1.5 text-emerald-700"></i>Kursa Sınav Sorusu Ekle
+            </h3>
+            <span id="adm-quiz-count-badge" class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-900 border border-emerald-200 text-xs font-bold">
+              Seçili Kursta: 0 Soru
+            </span>
+          </div>
+          <form onsubmit="createQuizQuestion(event)" class="space-y-3 text-sm">
+            <select id="adm-quiz-course" onchange="refreshQuizCountForSelectedCourse()" required
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300 admin-course-select"></select>
+            <input id="adm-quiz-q" type="text" required placeholder="Soru Metni *"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300" />
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input id="adm-opt-a" type="text" required placeholder="A Şıkkı *" class="px-3 py-2 rounded-xl border border-slate-300" />
+              <input id="adm-opt-b" type="text" required placeholder="B Şıkkı *" class="px-3 py-2 rounded-xl border border-slate-300" />
+              <input id="adm-opt-c" type="text" required placeholder="C Şıkkı *" class="px-3 py-2 rounded-xl border border-slate-300" />
+              <input id="adm-opt-d" type="text" required placeholder="D Şıkkı *" class="px-3 py-2 rounded-xl border border-slate-300" />
+            </div>
+            <div class="flex items-center gap-2">
+              <label class="text-xs font-bold text-slate-700">Doğru Şık:</label>
+              <select id="adm-quiz-correct" class="px-3 py-2 rounded-xl border border-slate-300 font-bold">
+                <option value="A">A</option>
+                <option value="B">B</option>
+                <option value="C">C</option>
+                <option value="D">D</option>
+              </select>
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold">
+              <i class="fa-solid fa-plus-circle mr-1"></i>Soruyu Kaydet ve Yeni Soru Hazırla
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- KAYITLI EĞİTİM DÜZENLEME, DERS/VİDEO VE SORU YÖNETİMİ -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+          <div>
+            <h3 class="font-extrabold text-slate-900 text-base">
+              <i class="fa-solid fa-sliders mr-1.5 text-red-700"></i>Eğitim / Sertifika Ayarları Düzenleme, Ders/Video ve Soru Silme
+            </h3>
+            <p class="text-xs text-slate-600">Eğitimlerin kapak resmini, belge şablonunu ve tüm bilgilerini düzenleyebilir veya ders/video/soruları silebilirsiniz.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="adm-manage-course" onchange="loadAdminCourseItems()"
+              class="px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold admin-course-select"></select>
+            <button type="button" onclick="loadAdminCourseItems()"
+              class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800">
+              <i class="fa-solid fa-rotate mr-1"></i>Yenile
+            </button>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Kayıtlı Eğitimler ve Belge Şablonları</h4>
+          <div id="adm-courses-manage-list" class="space-y-2 text-sm"></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-2 border-t border-slate-100">
+          <div class="space-y-2">
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Seçili Kursun Dersleri / Videoları</h4>
+            <div id="adm-lessons-manage-list" class="space-y-2 text-sm"></div>
+          </div>
+
+          <div class="space-y-2">
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Seçili Kursun Sınav Soruları</h4>
+            <div id="adm-questions-manage-list" class="space-y-2 text-sm"></div>
+          </div>
+        </div>
       </div>
     </section>
 
+    <!-- ALT REKLAM ALANI -->
     <div id="ad-slot-bottom" class="hidden no-print"></div>
   </main>
 
-  <!-- KULLANICI GİRİŞ MODALI -->
-  <div id="student-login-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 items-center justify-center p-4 no-print">
-    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 class="font-extrabold text-lg">Kullanıcı Girişi</h3>
-        <button type="button" onclick="closeStudentModal()" aria-label="Pencereyi Kapat" class="text-slate-400 hover:text-slate-700">
-          <i class="fa-solid fa-xmark text-lg"></i>
-        </button>
+  <!-- EĞİTİM & SERTİFİKA DÜZENLEME MODALI -->
+  <div id="edit-course-modal" class="fixed inset-0 z-50 hidden bg-slate-950/70 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-3xl w-full p-6 shadow-2xl space-y-4 my-auto">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h3 class="font-extrabold text-lg text-slate-900">Eğitim ve Sertifika / Katılım Belgesi Bilgilerini Düzenle</h3>
+        <button type="button" onclick="closeEditCourseModal()" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark text-xl"></i></button>
       </div>
-      <form onsubmit="saveStudentLogin(event)" class="space-y-3">
+      <form onsubmit="saveEditedCourse(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[75vh] overflow-y-auto pr-1 text-sm">
+        <input type="hidden" id="edit-c-id" />
         <div>
-          <label for="stu-login-type" class="block text-xs font-bold text-slate-700 mb-1">Giriş Türü</label>
-          <select id="stu-login-type" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
-            <option value="civil">Sivil (11 Haneli T.C. Kimlik No)</option>
-            <option value="corporate">Kurumsal (Sicil No)</option>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Eğitim Adı *</label>
+          <input id="edit-c-title" type="text" required class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Kategori *</label>
+          <select id="edit-c-category" required class="w-full px-3 py-2 rounded-xl border border-slate-300 admin-category-select"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Hedef Kitle</label>
+          <select id="edit-c-audience" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold">
+            <option value="all">Herkese Açık (all)</option>
+            <option value="civil">Sivil - T.C. (civil)</option>
+            <option value="corporate">Kurumsal - Sicil (corporate)</option>
           </select>
         </div>
         <div>
-          <label for="stu-sicil" class="block text-xs font-bold text-slate-700 mb-1">T.C. Kimlik No / Sicil No *</label>
-          <input id="stu-sicil" type="text" required placeholder="11 haneli T.C. veya Sicil No"
-            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm uppercase" />
+          <label class="block text-xs font-bold text-slate-700 mb-1">Kapak Resmi URL</label>
+          <input id="edit-c-cover" type="url" placeholder="https://..." class="w-full px-3 py-2 rounded-xl border border-slate-300" />
         </div>
         <div>
-          <label for="stu-rank" class="block text-xs font-bold text-slate-700 mb-1">Rütbe / Unvan</label>
-          <input id="stu-rank" type="text" placeholder="Örn: Uzman, Sivil, Komiser"
-            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+          <label class="block text-xs font-bold text-slate-700 mb-1">Verilecek Belge Türü *</label>
+          <select id="edit-c-doctype" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold">
+            <option value="Eğitim Sertifikası">Eğitim Sertifikası</option>
+            <option value="Katılım Belgesi">Katılım Belgesi</option>
+          </select>
         </div>
         <div>
-          <label for="stu-fullname" class="block text-xs font-bold text-slate-700 mb-1">Ad Soyad *</label>
-          <input id="stu-fullname" type="text" required placeholder="Adınız Soyadınız"
+          <label class="block text-xs font-bold text-slate-700 mb-1">Günlük Ders Limiti *</label>
+          <input id="edit-c-limit" type="number" min="1" max="50" required class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Sınav Geçme Notu *</label>
+          <input id="edit-c-pass" type="number" min="1" max="100" required class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Maksimum Sınav Hakkı *</label>
+          <input id="edit-c-attempts" type="number" min="1" max="20" required class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Belge Geçerlilik Süresi</label>
+          <input id="edit-c-validity" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Belge Üst Kurum Adı</label>
+          <input id="edit-c-orgtop" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Belge Sağ Üst Birim Başlığı</label>
+          <input id="edit-c-orgsub" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Belge Ana Başlığı (Özel)</label>
+          <input id="edit-c-certheading" type="text" placeholder="Boşsa otomatik" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">İmza Yetkilisi Ad Soyad</label>
+          <input id="edit-c-signer" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Yetkili Unvanı</label>
+          <input id="edit-c-auth" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-bold text-slate-700 mb-1">Belge Metni Şablonu (Değişkenler: {TARIH}, {EGITIM_ADI}, {AD_SOYAD})</label>
+          <textarea id="edit-c-certbody" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-300"></textarea>
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-bold text-slate-700 mb-1">Eğitim Açıklaması *</label>
+          <textarea id="edit-c-desc" rows="2" required class="w-full px-3 py-2 rounded-xl border border-slate-300"></textarea>
+        </div>
+        <div class="sm:col-span-2 flex justify-end gap-2 pt-2 border-t border-slate-200">
+          <button type="button" onclick="closeEditCourseModal()" class="px-4 py-2 rounded-xl border border-slate-300 font-semibold">İptal</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold">Değişiklikleri Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- YÖNETİCİ ŞİFRE MODALI (DEFAULT_ADMIN_PASS İLE UYUMLU) -->
+  <div id="admin-login-modal" class="fixed inset-0 z-50 hidden bg-slate-950/65 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-lg text-slate-900">Yönetici Girişi</h3>
+        <button type="button" onclick="closeAdminLoginModal()" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="verifyAdminPassword(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Yönetici Şifresi</label>
+          <input id="adm-pass-input" type="password" required placeholder="Şifreyi girin"
             class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
         </div>
-        <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-sm font-bold">
-          Giriş Yap
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm">
+          Panele Gir
         </button>
       </form>
     </div>
   </div>
 
   <!-- SINAV MODALI -->
-  <div id="quiz-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 items-center justify-center p-4 overflow-y-auto no-print">
-    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4 my-auto">
-      <div id="quiz-modal-body"></div>
+  <div id="quiz-modal" class="fixed inset-0 z-50 hidden bg-slate-950/70 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-5 my-auto">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h3 class="font-extrabold text-lg text-slate-900">Değerlendirme Sınavı</h3>
+        <button type="button" onclick="closeQuizModal()" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark text-xl"></i></button>
+      </div>
+      <form id="quiz-form" onsubmit="submitQuiz(event)" class="space-y-4 max-h-[65vh] overflow-y-auto pr-1"></form>
+      <div class="flex justify-end gap-2 pt-3 border-t border-slate-200">
+        <button type="button" onclick="closeQuizModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">Vazgeç</button>
+        <button type="submit" form="quiz-form" class="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold">
+          Sınavı Bitir ve Belge Oluştur
+        </button>
+      </div>
     </div>
   </div>
 
   <!-- BELGE GÖRÜNTÜLEME MODALI -->
-  <div id="certificate-modal" class="hidden fixed inset-0 z-50 bg-slate-950/65 items-center justify-center p-4 overflow-y-auto no-print">
-    <div class="bg-white rounded-2xl max-w-4xl w-full p-6 shadow-2xl space-y-4 my-auto">
-      <div id="certificate-modal-body"></div>
+  <div id="cert-modal" class="fixed inset-0 z-50 hidden bg-slate-950/75 flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-4xl w-full p-4 sm:p-6 shadow-2xl space-y-4 my-auto">
+      <div class="flex flex-wrap items-center justify-between gap-2 no-print">
+        <div id="cert-modal-header-title" class="font-extrabold text-slate-900 text-base">Ms-school Belgesi</div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs sm:text-sm font-bold">
+            <i class="fa-solid fa-print mr-1"></i>Yazdır / PDF Kaydet
+          </button>
+          <button type="button" onclick="closeCertModal()" class="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs sm:text-sm font-bold">
+            Kapat
+          </button>
+        </div>
+      </div>
+
+      <div id="printable-cert-area" class="cert-frame">
+        <div class="cert-sheet">
+          <div class="flex items-start justify-between gap-4">
+            <div class="flex items-center gap-2.5">
+              <div id="cert-org-top-val" class="text-xl sm:text-2xl font-black tracking-tight text-[#3d3a33]">Ms-school</div>
+              <div class="h-7 w-[1.5px] bg-[#6d6658]"></div>
+            </div>
+            <div class="text-right text-[10px] sm:text-xs leading-tight font-bold text-[#4a453c] uppercase max-w-[220px]">
+              <div id="cert-org-sub-val">EĞİTİM VE BELGELENDİRME MERKEZİ</div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-start justify-between gap-4 text-[10px] sm:text-xs font-semibold text-[#3a362f] mt-2">
+            <div class="space-y-0.5">
+              <div>Belge No: <span id="cert-no-val" class="font-bold"></span></div>
+              <div>T.C. / Sicil No: <span id="cert-sicil-val" class="font-bold"></span></div>
+            </div>
+            <div class="text-right space-y-0.5">
+              <div>Veriliş Tarihi: <span id="cert-issue-val" class="font-bold"></span></div>
+              <div>Geçerlilik Süresi: <span id="cert-validity-val" class="font-bold"></span></div>
+            </div>
+          </div>
+
+          <div class="text-center my-2 space-y-2.5">
+            <h2 id="cert-doc-heading" class="cert-title text-lg sm:text-2xl font-bold text-[#3b3730]">EĞİTİM SERTİFİKASI</h2>
+            <div class="text-xs sm:text-sm font-semibold text-[#2e2b25]">Sayın <span id="cert-name-val" class="font-bold"></span></div>
+            <p id="cert-statement-text" class="max-w-xl mx-auto text-xs sm:text-sm leading-relaxed text-[#36332c]"></p>
+          </div>
+
+          <div class="flex items-end justify-between gap-4 pt-2">
+            <div class="flex items-center gap-2.5">
+              <img id="cert-qr-img" alt="Belge Doğrulama QR Kodu" class="w-16 h-16 sm:w-20 sm:h-20 bg-white p-1 rounded border border-[#8f8675]" />
+              <div class="text-[9px] sm:text-[10px] text-[#474239] leading-tight max-w-[160px]">
+                <div class="font-bold">QR ile Doğrula</div>
+                <div class="truncate" id="cert-qr-code-label"></div>
+              </div>
+            </div>
+
+            <div class="text-center pr-2 sm:pr-8 space-y-0.5">
+              <div class="font-serif italic text-xl text-[#2b3969] leading-none mb-1" id="cert-sig-script">Ms-school</div>
+              <div id="cert-signer-val" class="text-xs font-bold text-[#2e2b25]"></div>
+              <div id="cert-auth-val" class="text-[10px] text-[#4b463d]"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- KATILIMCI HIZLI GİRİŞ & PROFİL BİLGİLERİ MODALI -->
+  <div id="student-modal" class="fixed inset-0 z-50 hidden bg-slate-950/60 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 my-auto">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="font-extrabold text-lg text-slate-900">Kullanıcı Girişi ve Profil Bilgileri</h3>
+          <p class="text-xs text-slate-500">Sivil (T.C.) veya Kurumsal (Sicil) girişinizi yapın; ek profil bilgilerinizi dilediğiniz zaman güncelleyin.</p>
+        </div>
+        <button type="button" onclick="closeStudentModal()" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button id="btn-type-civil" type="button" onclick="setLoginTypeSelection('civil')"
+          class="py-2 px-3 rounded-xl border text-xs font-extrabold transition">
+          Sivil (T.C.)
+        </button>
+        <button id="btn-type-corporate" type="button" onclick="setLoginTypeSelection('corporate')"
+          class="py-2 px-3 rounded-xl border text-xs font-extrabold transition">
+          Kurumsal (Sicil)
+        </button>
+      </div>
+
+      <form onsubmit="saveStudentProfile(event)" class="space-y-3">
+        <input id="st-login-type" type="hidden" value="civil" />
+        <div>
+          <label id="st-id-label" class="block text-xs font-bold text-slate-700 mb-1">11 Haneli T.C. Kimlik No / Sicil No *</label>
+          <input id="st-sicil" type="text" required placeholder="Örn: 12345678901 veya 2025-B.19"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm uppercase" />
+        </div>
+        <div>
+          <label id="st-rank-label" class="block text-xs font-bold text-slate-700 mb-1">Rütbe / Unvan *</label>
+          <input id="st-rank" type="text" required placeholder="Örn: Başkomiser, Uzman, Sivil..."
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Ad Soyad *</label>
+          <input id="st-fullname" type="text" required placeholder="Adınız Soyadınız"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+        </div>
+
+        <details class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <summary class="cursor-pointer text-xs font-bold text-slate-800 select-none">
+            Profil &amp; İletişim Bilgilerim (E-posta, Telefon, Not — İsteğe bağlı)
+          </summary>
+          <div class="space-y-3 mt-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">E-posta</label>
+              <input id="st-email" type="email" placeholder="ornek@eposta.com"
+                class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Telefon Numarası</label>
+              <input id="st-phone" type="tel" placeholder="05XX XXX XX XX"
+                class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Birim / Kısa Not</label>
+              <textarea id="st-bio" rows="2" placeholder="Birim veya kısa notunuz..."
+                class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm"></textarea>
+            </div>
+          </div>
+        </details>
+
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-sm">
+          Giriş Yap / Bilgileri Kaydet
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- SUPABASE AYAR MODALI -->
+  <div id="config-modal" class="fixed inset-0 z-50 hidden bg-slate-950/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-lg text-slate-900">Supabase Bağlantısı</h3>
+        <button type="button" onclick="closeConfigModal()" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="saveSupabaseConfig(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Supabase Project URL</label>
+          <input id="cfg-url" type="url" required placeholder="https://xxxx.supabase.co"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Supabase anon key</label>
+          <input id="cfg-key" type="text" required placeholder="eyJ..."
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm">
+          Kaydet
+        </button>
+      </form>
     </div>
   </div>
 
@@ -380,12 +1234,13 @@
     Ms-school © 2026 • Eğitim, Katılım Belgesi ve Sertifikasyon Portalı
   </footer>
 
-  <script defer src="js/1-config.js?v=1.0.8"></script>
-  <script defer src="js/2-auth-profile.js?v=1.0.8"></script>
-  <script defer src="js/3-catalog-classroom.js?v=1.0.8"></script>
-  <script defer src="js/4-quiz-certificate.js?v=1.0.8"></script>
-  <script defer src="js/5-admin-core.js?v=1.0.8"></script>
-  <script defer src="js/6-admin-reports.js?v=1.0.8"></script>
-  <script defer src="js/7-app.js?v=1.0.8"></script>
+  <!-- MODÜLER UYGULAMA DOSYALARI -->
+  <script defer src="js/1-config.js?v=1.0.9"></script>
+  <script defer src="js/2-auth-profile.js?v=1.0.9"></script>
+  <script defer src="js/3-catalog-classroom.js?v=1.0.9"></script>
+  <script defer src="js/4-quiz-certificate.js?v=1.0.9"></script>
+  <script defer src="js/5-admin-core.js?v=1.0.9"></script>
+  <script defer src="js/6-admin-reports.js?v=1.0.9"></script>
+  <script defer src="js/7-app.js?v=1.0.9"></script>
 </body>
 </html>
