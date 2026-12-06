@@ -1,80 +1,37 @@
 // =========================================================
-// 7. GÖRÜNÜM YÖNETİMİ, BAŞLANGIÇ VE BAĞLANTI AYARLARI
+// MSB-ACADEMI | 7. GÖRÜNÜM GEÇİŞLERİ VE BAŞLATMA AKIŞI
 // =========================================================
 
-let activeView = 'home';
-
-function updateSeoMeta(viewName) {
-  const titles = {
-    home: 'Ms-Academia | Çevrimiçi Eğitim, Katılım Belgesi ve Sertifika Portalı',
-    courses: 'Eğitimler | Ms-Academia Portalı',
-    categories: 'Eğitim Kategorileri | Ms-Academia Portalı',
-    'my-certs': 'Belgelerim | Ms-Academia Portalı',
-    verify: 'Belge Doğrulama | Ms-Academia Portalı',
-    contact: 'İletişim ve Başvuru | Ms-Academia Portalı',
-    admin: 'Yönetici Paneli | Ms-Academia Portalı'
-  };
-  document.title = titles[viewName] || titles.home;
-}
+const ALL_VIEWS = [
+  'home',
+  'courses',
+  'course-detail',
+  'classroom',
+  'my-certs',
+  'verify',
+  'faq',
+  'contact',
+  'profile',
+  'admin'
+];
 
 function navigateView(viewName) {
-  if (viewName === 'admin' && !adminUnlocked) {
-    openAdminAccess();
-    return;
+  if (viewName !== 'classroom' && typeof clearVideoGuards === 'function') {
+    clearVideoGuards();
   }
 
-  activeView = viewName;
-  updateSeoMeta(viewName);
+  ALL_VIEWS.forEach(v => {
+    document.getElementById(`view-${v}`)?.classList.toggle('hidden', v !== viewName);
+  });
 
-  const heroEl = document.getElementById('home-hero');
-  const seoInfoEl = document.getElementById('home-seo-info');
-  const catalogSec = document.getElementById('tab-catalog');
-  const catFilterBar = document.getElementById('category-filter-bar');
-  const coursesGrid = document.getElementById('courses-grid');
-  const detailPanel = document.getElementById('course-detail-panel');
-  const classroomPanel = document.getElementById('classroom-panel');
-  const myCertsSec = document.getElementById('tab-my-certs');
-  const verifySec = document.getElementById('tab-verify');
-  const contactSec = document.getElementById('tab-contact');
-  const adminSec = document.getElementById('tab-admin');
-
-  if (typeof stopVideoTracker === 'function') {
-    stopVideoTracker();
+  if (viewName === 'home') {
+    if (typeof renderFeaturedSection === 'function') renderFeaturedSection();
+    if (typeof renderCategoryChips === 'function') renderCategoryChips();
+    if (typeof renderCoursesGrid === 'function') renderCoursesGrid();
+    renderFaqLists();
   }
 
-  heroEl?.classList.toggle('hidden', viewName !== 'home');
-  seoInfoEl?.classList.toggle('hidden', viewName !== 'home');
-
-  const showCatalog = (viewName === 'home' || viewName === 'courses' || viewName === 'categories');
-  catalogSec?.classList.toggle('hidden', !showCatalog);
-
-  myCertsSec?.classList.toggle('hidden', viewName !== 'my-certs');
-  verifySec?.classList.toggle('hidden', viewName !== 'verify');
-  contactSec?.classList.toggle('hidden', viewName !== 'contact');
-  adminSec?.classList.toggle('hidden', viewName !== 'admin');
-
-  if (showCatalog) {
-    if (viewName === 'categories') {
-      catFilterBar?.classList.remove('hidden');
-      detailPanel?.classList.add('hidden');
-      classroomPanel?.classList.add('hidden');
-      coursesGrid?.classList.remove('hidden');
-    } else if (viewName === 'courses') {
-      catFilterBar?.classList.add('hidden');
-      if (selectedCategory !== 'ALL') {
-        selectedCategory = 'ALL';
-      }
-      detailPanel?.classList.add('hidden');
-      classroomPanel?.classList.add('hidden');
-      coursesGrid?.classList.remove('hidden');
-    } else {
-      catFilterBar?.classList.add('hidden');
-      if (!currentCourse) {
-        detailPanel?.classList.add('hidden');
-        classroomPanel?.classList.add('hidden');
-        coursesGrid?.classList.remove('hidden');
-      }
-    }
+  if (viewName === 'courses') {
     if (typeof renderCategoryChips === 'function') renderCategoryChips();
     if (typeof renderCoursesGrid === 'function') renderCoursesGrid();
   }
@@ -83,85 +40,133 @@ function navigateView(viewName) {
     loadMyCertificates();
   }
 
+  if (viewName === 'faq') {
+    renderFaqLists();
+  }
+
   if (viewName === 'contact') {
-    if (typeof prefillContactFormFromStudent === 'function') prefillContactFormFromStudent();
-    if (typeof renderTelegramStatus === 'function') renderTelegramStatus();
+    mountContactTabClone();
+    renderTelegramStatus();
   }
 
-  if (viewName === 'admin' && adminUnlocked) {
-    if (typeof syncAdLayoutControls === 'function') syncAdLayoutControls();
-    if (typeof loadSupportMessages === 'function') loadSupportMessages();
-    if (typeof loadAdsAdmin === 'function') loadAdsAdmin();
-    if (typeof populateAdminCategories === 'function') populateAdminCategories();
-    if (typeof loadFaqs === 'function') loadFaqs();
-    if (typeof loadAllowedStudents === 'function') loadAllowedStudents();
-    if (typeof populateAdminCourseSelects === 'function') populateAdminCourseSelects();
-    if (typeof loadAdminTracking === 'function') loadAdminTracking();
+  if (viewName === 'profile' && typeof populateProfileForm === 'function') {
+    populateProfileForm();
   }
+
+  if (viewName === 'admin') {
+    if (typeof renderAdminVisibility === 'function') renderAdminVisibility();
+    if (adminUnlocked && typeof initAdminModules === 'function') {
+      initAdminModules();
+    }
+  }
+
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function openConfigModal() {
-  const cfg = getSavedSupabaseConfig();
-  document.getElementById('cfg-url').value = cfg.url || '';
-  document.getElementById('cfg-key').value = cfg.key || '';
-  document.getElementById('config-modal')?.classList.remove('hidden');
+function mountContactTabClone() {
+  const mount = document.getElementById('contact-tab-mount');
+  const homeContact = document.getElementById('home-contact-section');
+  if (!mount || !homeContact) return;
+
+  mount.innerHTML = `
+    <p class="text-xs text-slate-600 mb-3">
+      Başvuru ve sorularınız doğrudan Telegram hattına ve yönetici paneline iletilir.
+    </p>
+    <button type="button" onclick="navigateView('home'); setTimeout(() => document.getElementById('home-contact-section')?.scrollIntoView({ behavior: 'smooth' }), 100);"
+      class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">
+      İletişim ve Başvuru Formunu Aç
+    </button>
+  `;
 }
 
-function closeConfigModal() {
-  document.getElementById('config-modal')?.classList.add('hidden');
+function renderFaqLists() {
+  const html = (faqs && faqs.length)
+    ? faqs.map(item => `
+        <details class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <summary class="cursor-pointer font-bold text-slate-900">${escapeHtml(item.question)}</summary>
+          <p class="mt-2 text-xs sm:text-sm text-slate-600 whitespace-pre-line leading-relaxed">${escapeHtml(item.answer)}</p>
+        </details>
+      `).join('')
+    : '<div class="text-xs text-slate-500">Henüz sıkça sorulan soru eklenmemiş.</div>';
+
+  const homeFaq = document.getElementById('faq-list');
+  const tabFaq = document.getElementById('faq-tab-list');
+  if (homeFaq) homeFaq.innerHTML = html;
+  if (tabFaq) tabFaq.innerHTML = html;
 }
 
-async function saveSupabaseConfig(e) {
-  e.preventDefault();
-  const url = document.getElementById('cfg-url').value.trim();
-  const key = document.getElementById('cfg-key').value.trim();
-  if (!url || !key) return showToast('URL ve anon key zorunludur.', true);
+async function loadCategories() {
+  if (!sb) return;
+  const { data } = await sb.from('categories').select('*').order('name', { ascending: true });
+  categories = data || [];
+  if (typeof renderCategoryChips === 'function') renderCategoryChips();
+}
 
-  localStorage.setItem('msa_sb_url', url);
-  localStorage.setItem('msa_sb_key', key);
+async function loadCourses() {
+  if (!sb) return;
+  const { data } = await sb.from('courses').select('*').order('created_at', { ascending: false });
+  courses = data || [];
+  if (typeof renderCoursesGrid === 'function') renderCoursesGrid();
+}
+
+async function loadFaqs() {
+  if (!sb) return;
+  const { data } = await sb.from('faqs').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: true });
+  faqs = data || [];
+  renderFaqLists();
+}
+
+async function loadFeaturedItems() {
+  if (!sb) return;
+  const { data } = await sb.from('featured_items').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: false });
+  featuredItems = data || [];
+  if (typeof renderFeaturedSection === 'function') renderFeaturedSection();
+}
+
+async function loadPublicAdsData() {
+  if (!sb) return;
+  const { data } = await sb.from('ads').select('*').eq('is_active', true).order('sort_order', { ascending: true });
+  adsList = data || [];
+  if (typeof renderPublicAds === 'function') renderPublicAds();
+}
+
+function loadYouTubeIframeSdk() {
+  if (window.YT || document.getElementById('yt-iframe-sdk')) return;
+  const tag = document.createElement('script');
+  tag.id = 'yt-iframe-sdk';
+  tag.src = 'https://www.youtube.com/iframe_api';
+  document.head.appendChild(tag);
+}
+
+async function initApp() {
   initSupabaseClient();
-  closeConfigModal();
-  showToast('Supabase bağlantı ayarları kaydedildi.');
+  loadYouTubeIframeSdk();
 
-  await bootstrapAppData();
-}
+  if (typeof renderStudentSessionUI === 'function') {
+    renderStudentSessionUI();
+  }
+  renderTelegramStatus();
 
-async function bootstrapAppData() {
-  if (typeof renderStudentBanner === 'function') renderStudentBanner();
-  if (typeof prefillContactFormFromStudent === 'function') prefillContactFormFromStudent();
-  if (typeof renderTelegramStatus === 'function') renderTelegramStatus();
-  if (typeof syncAdLayoutControls === 'function') syncAdLayoutControls();
+  await Promise.all([
+    loadCategories(),
+    loadCourses(),
+    loadFaqs(),
+    loadFeaturedItems(),
+    loadPublicAdsData()
+  ]);
 
-  if (sb && typeof verifyStudentStillAllowed === 'function') {
+  if (typeof verifyStudentStillAllowed === 'function') {
     await verifyStudentStillAllowed();
   }
 
-  if (typeof loadFaqs === 'function') {
-    await loadFaqs();
-  }
-
-  if (typeof loadCategoriesAndCourses === 'function') {
-    await loadCategoriesAndCourses();
-  }
-
-  if (typeof loadPublicAds === 'function') {
-    await loadPublicAds();
-  }
-
-  const urlParams = new URLSearchParams(window.location.search);
-  const certParam = (urlParams.get('cert') || '').trim();
-  if (certParam) {
+  const params = new URLSearchParams(window.location.search);
+  const certParam = params.get('cert') || params.get('belge');
+  if (certParam && typeof verifyCertificate === 'function') {
     navigateView('verify');
-    if (typeof verifyCertificate === 'function') {
-      verifyCertificate(null, certParam);
-    }
+    await verifyCertificate(certParam);
+  } else {
+    navigateView('home');
   }
 }
 
-document.addEventListener('DOMContentLoaded', async () => {
-  initSupabaseClient();
-  await bootstrapAppData();
-  if (!new URLSearchParams(window.location.search).get('cert')) {
-    navigateView('home');
-  }
-});
+document.addEventListener('DOMContentLoaded', initApp);
