@@ -30,6 +30,29 @@ function normalizeUserIdentifier(val, loginType = 'sicil') {
   return normalizeSicil(val);
 }
 
+function isValidTcNo(val) {
+  const tc = normalizeTcNo(val);
+  if (!/^[1-9]\d{10}$/.test(tc)) {
+    return false;
+  }
+
+  const digits = tc.split('').map(Number);
+  const oddSum = digits[0] + digits[2] + digits[4] + digits[6] + digits[8];
+  const evenSum = digits[1] + digits[3] + digits[5] + digits[7];
+
+  let tenthDigit = ((oddSum * 7) - evenSum) % 10;
+  if (tenthDigit < 0) tenthDigit += 10;
+
+  if (digits[9] !== tenthDigit) {
+    return false;
+  }
+
+  const firstTenSum = digits.slice(0, 10).reduce((acc, d) => acc + d, 0);
+  const eleventhDigit = firstTenSum % 10;
+
+  return digits[10] === eleventhDigit;
+}
+
 function getAudienceBadgeInfo(audienceType) {
   const type = audienceType || 'all';
   if (type === 'corporate') {
@@ -219,8 +242,8 @@ async function saveStudentProfile(e) {
   const phone = document.getElementById('st-phone').value.trim();
   const bio = document.getElementById('st-bio').value.trim();
 
-  if (loginType === 'tc' && sicil_no.length !== 11) {
-    return showToast('Lütfen geçerli 11 haneli T.C. Kimlik Numarası girin.', true);
+  if (loginType === 'tc' && !isValidTcNo(sicil_no)) {
+    return showToast('Lütfen geçerli 11 haneli bir T.C. Kimlik Numarası girin.', true);
   }
   if (!sicil_no || !full_name || (loginType === 'sicil' && !rank)) {
     return showToast('Lütfen zorunlu kimlik ve ad soyad alanlarını doldurun.', true);
