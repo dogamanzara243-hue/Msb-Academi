@@ -2,9 +2,14 @@
 // 1. TEMEL YAPILANDIRMA VE YARDIMCI FONKSİYONLAR
 // =========================================================
 
-const DEFAULT_SUPABASE_URL = 'https://ihcsdndxmxafafdqkpap.supabase.co';
-const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_yOYQ53T5tj9mY9ScnpHCGQ_6Pv-m0tV';
-
+// 1. SUPABASE AYARLARI
+    const DEFAULT_SB_URL = 'https://ihcsdndxmxafafdqkpap.supabase.co';
+    const DEFAULT_SB_KEY = 'sb_publishable_yOYQ53T5tj9mY9ScnpHCGQ_6Pv-m0tV';
+    // 2. YÖNETİCİ ŞİFRESİ
+    const DEFAULT_ADMIN_PASS = '194639bbb';
+    // 4. TELEGRAM BİLDİRİM AYARLARI
+    const TG_BOT_TOKEN = '9238868792:AAEpLAt6GUgBhkQazWEnjKyo_Ews1bcnchY';
+    const TG_CHAT_ID = '6080654699';
 // Sadece izinli T.C. / Sicil numaralarının girişine izin vermek için true
 const REQUIRE_ALLOWLIST = true;
 
@@ -109,31 +114,44 @@ function showToast(message, isError = false) {
   }, 4000);
 }
 
+function isTelegramConfigured() {
+  return Boolean(String(TG_BOT_TOKEN || '').trim() && String(TG_CHAT_ID || '').trim());
+}
+
 function renderTelegramStatus() {
   const el = document.getElementById('tg-status-label');
   if (!el) return;
-  if (sb) {
-    el.textContent = 'Aktif (Supabase Edge Function)';
+  if (isTelegramConfigured()) {
+    el.textContent = 'Aktif (Doğrudan Telegram Bot API)';
     el.className = 'font-bold text-emerald-700';
   } else {
-    el.textContent = 'Bağlantı Bekleniyor';
+    el.textContent = 'Yapılandırılmamış (Token / Chat ID Girin)';
     el.className = 'font-bold text-amber-700';
   }
 }
 
 async function notifyTelegram(text) {
-  if (!sb || !text) return false;
+  if (!isTelegramConfigured() || !text) return false;
+  const token = String(TG_BOT_TOKEN).trim();
+  const chatId = String(TG_CHAT_ID).trim();
+
   try {
-    const { data, error } = await sb.functions.invoke('notify-telegram', {
-      body: { text }
+    const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text
+      })
     });
-    if (error) {
-      console.warn('Telegram Edge Function hatası:', error.message);
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.ok) {
+      console.warn('Telegram API hatası:', data?.description || res.status);
       return false;
     }
-    return Boolean(data?.ok);
+    return true;
   } catch (err) {
     console.warn('Telegram bildirimi gönderilemedi:', err);
     return false;
   }
-}
+      }
