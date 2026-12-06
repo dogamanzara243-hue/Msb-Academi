@@ -1,289 +1,323 @@
 // =========================================================
-// 2. KULLANICI GİRİŞİ (T.C. / SİCİL), PROFİL VE İZİN KONTROLÜ
+// 2. KULLANICI GİRİŞİ, PROFİL, İZİN KONTROLÜ VE İLETİŞİM
 // =========================================================
 
-function validateTurkishId(tcRaw) {
-  const tc = String(tcRaw ?? '').replace(/\D/g, '').trim();
-  if (!/^[1-9]\d{10}$/.test(tc)) {
-    return false;
-  }
-
-  const digits = tc.split('').map(Number);
-  const oddSum = digits[0] + digits[2] + digits[4] + digits[6] + digits[8];
-  const evenSum = digits[1] + digits[3] + digits[5] + digits[7];
-
-  const tenthDigit = ((oddSum * 7) - evenSum) % 10;
-  const normalizedTenth = tenthDigit < 0 ? tenthDigit + 10 : tenthDigit;
-  if (normalizedTenth !== digits[9]) {
-    return false;
-  }
-
-  const firstTenSum = digits.slice(0, 10).reduce((acc, n) => acc + n, 0);
-  const eleventhDigit = firstTenSum % 10;
-  return eleventhDigit === digits[10];
+function openSidebar() {
+  document.getElementById('sidebar-drawer')?.classList.remove('-translate-x-full');
+  document.getElementById('sidebar-backdrop')?.classList.remove('hidden');
 }
 
-function detectLoginModeFromIdentifier(rawId) {
-  const cleaned = String(rawId ?? '').trim();
-  const digitsOnly = cleaned.replace(/\D/g, '');
-  if (/^\d{11}$/.test(cleaned) || digitsOnly.length === 11) {
-    return 'civil';
-  }
-  return 'corporate';
+function closeSidebar() {
+  document.getElementById('sidebar-drawer')?.classList.add('-translate-x-full');
+  document.getElementById('sidebar-backdrop')?.classList.add('hidden');
 }
 
-function normalizeIdentifier(rawId, mode) {
-  const cleaned = String(rawId ?? '').trim();
-  if (mode === 'civil') {
-    return cleaned.replace(/\D/g, '');
-  }
-  return normalizeSicil(cleaned);
+function formatDisplayName(s) {
+  if (!s) return '';
+  const rank = (s.rank || '').trim();
+  const name = (s.full_name || '').trim();
+  return [rank, name].filter(Boolean).join(' ').trim();
 }
 
-function openStudentLoginModal(presetMode = null) {
-  const modal = document.getElementById('student-login-modal');
-  if (!modal) return;
-
-  const idInput = document.getElementById('login-sicil-input');
-  const nameInput = document.getElementById('login-name-input');
-  const rankInput = document.getElementById('login-rank-input');
-  const modeSelect = document.getElementById('login-type-select');
-
-  if (student) {
-    if (idInput) idInput.value = student.sicil_no || '';
-    if (nameInput) nameInput.value = student.full_name || '';
-    if (rankInput) rankInput.value = student.rank || '';
-    if (modeSelect) {
-      modeSelect.value = student.login_type || (student.is_civil ? 'civil' : 'corporate');
-    }
-  } else {
-    if (idInput) idInput.value = '';
-    if (nameInput) nameInput.value = '';
-    if (rankInput) rankInput.value = '';
-    if (modeSelect && presetMode) {
-      modeSelect.value = presetMode;
-    }
-  }
-
-  onLoginModeChange();
-  modal.classList.remove('hidden');
+function normalizeTcNo(val) {
+  return String(val ?? '').replace(/\D+/g, '').slice(0, 11);
 }
 
-function closeStudentLoginModal() {
-  document.getElementById('student-login-modal')?.classList.add('hidden');
+function normalizeUserIdentifier(val, loginType = 'sicil') {
+  if (loginType === 'tc') {
+    return normalizeTcNo(val);
+  }
+  return normalizeSicil(val);
 }
 
-function onLoginModeChange() {
-  const modeSelect = document.getElementById('login-type-select');
-  const idInput = document.getElementById('login-sicil-input');
-  const rankWrap = document.getElementById('login-rank-wrap');
-  const hintEl = document.getElementById('login-mode-hint');
-
-  const mode = modeSelect?.value || 'auto';
-  if (idInput) {
-    if (mode === 'civil') {
-      idInput.placeholder = '11 Haneli T.C. Kimlik No';
-      idInput.maxLength = 11;
-    } else if (mode === 'corporate') {
-      idInput.placeholder = 'Kurumsal Sicil No (Örn: 2024-1045)';
-      idInput.maxLength = 32;
-    } else {
-      idInput.placeholder = '11 Haneli T.C. Kimlik No veya Sicil No';
-      idInput.maxLength = 32;
-    }
-  }
-
-  if (rankWrap) {
-    rankWrap.classList.toggle('hidden', mode === 'civil');
-  }
-
-  if (hintEl) {
-    if (mode === 'civil') {
-      hintEl.textContent = 'Sivil giriş: Geçerli 11 haneli T.C. Kimlik Numarası zorunludur; yalnızca sivil ve herkese açık eğitimlere erişilir.';
-    } else if (mode === 'corporate') {
-      hintEl.textContent = 'Kurumsal giriş: Sicil Numarası ile yapılır; kurumsal ve herkese açık eğitimlere erişilir.';
-    } else {
-      hintEl.textContent = '11 haneli sayısal girildiğinde Sivil (T.C. algoritması doğrulanır), diğer durumlarda Kurumsal (Sicil) giriş kabul edilir.';
-    }
-  }
-}
-
-async function checkStudentAllowlist(identifier, mode) {
-  if (!REQUIRE_ALLOWLIST || !sb) {
-    return { allowed: true, record: null };
-  }
-
-  const { data, error } = await sb
-    .from('allowed_students')
-    .select('*')
-    .eq('sicil_no', identifier)
-    .maybeSingle();
-
-  if (error) {
-    console.warn('İzin listesi sorgu hatası:', error.message);
-    return { allowed: false, message: 'İzin listesi doğrulanamadı: ' + error.message };
-  }
-
-  if (!data) {
+function getAudienceBadgeInfo(audienceType) {
+  const type = audienceType || 'all';
+  if (type === 'corporate') {
     return {
-      allowed: false,
-      message: mode === 'civil'
-        ? 'Bu T.C. Kimlik Numarası sivil katılımcı izin listesinde bulunmuyor.'
-        : 'Bu Sicil Numarası kurumsal izin listesinde bulunmuyor.'
+      label: 'Kurumsal Eğitim (Sadece Sicil)',
+      badgeClass: 'bg-blue-100 text-blue-950'
     };
   }
-
-  if (data.is_active === false) {
+  if (type === 'civil') {
     return {
-      allowed: false,
-      message: 'Hesabınız şu anda pasif durumda. Eğitim koordinatörlüğü ile iletişime geçin.'
+      label: 'Sivil Eğitim (Sadece T.C.)',
+      badgeClass: 'bg-teal-100 text-teal-950'
     };
   }
-
-  if (data.login_type && data.login_type !== 'both' && data.login_type !== mode) {
-    return {
-      allowed: false,
-      message: `Bu kayıt "${data.login_type === 'civil' ? 'Sivil (T.C.)' : 'Kurumsal (Sicil)'}" tipinde tanımlanmış.`
-    };
-  }
-
-  return { allowed: true, record: data };
-}
-
-async function submitStudentLogin(e) {
-  e.preventDefault();
-
-  const rawId = document.getElementById('login-sicil-input')?.value || '';
-  const rawName = document.getElementById('login-name-input')?.value || '';
-  const rawRank = document.getElementById('login-rank-input')?.value || '';
-  const selectedMode = document.getElementById('login-type-select')?.value || 'auto';
-
-  const mode = selectedMode === 'auto' ? detectLoginModeFromIdentifier(rawId) : selectedMode;
-  const normalizedId = normalizeIdentifier(rawId, mode);
-  const fullName = String(rawName).trim();
-  const rank = mode === 'civil' ? 'Sivil Katılımcı' : String(rawRank).trim();
-
-  if (!normalizedId) {
-    return showToast(
-      mode === 'civil' ? 'Lütfen 11 haneli T.C. Kimlik Numaranızı girin.' : 'Lütfen Sicil Numaranızı girin.',
-      true
-    );
-  }
-
-  if (mode === 'civil' && !validateTurkishId(normalizedId)) {
-    return showToast('Geçersiz T.C. Kimlik Numarası! 11 haneli ve T.C. kimlik algoritmasına uygun olmalıdır.', true);
-  }
-
-  if (!fullName) {
-    return showToast('Lütfen Ad Soyad bilgisini girin.', true);
-  }
-
-  const allowCheck = await checkStudentAllowlist(normalizedId, mode);
-  if (!allowCheck.allowed) {
-    return showToast(allowCheck.message || 'Giriş izni bulunamadı.', true);
-  }
-
-  const finalName = allowCheck.record?.full_name || fullName;
-  const finalRank = mode === 'civil'
-    ? 'Sivil Katılımcı'
-    : (allowCheck.record?.rank || rank || 'Personel');
-
-  student = {
-    sicil_no: normalizedId,
-    full_name: finalName,
-    rank: finalRank,
-    login_type: mode,
-    is_civil: mode === 'civil',
-    logged_in_at: new Date().toISOString()
+  return {
+    label: 'Herkese Açık (Sicil + T.C.)',
+    badgeClass: 'bg-slate-100 text-slate-800'
   };
-
-  localStorage.setItem('msa_student', JSON.stringify(student));
-  closeStudentLoginModal();
-  renderStudentBanner();
-  prefillContactFormFromStudent();
-
-  if (typeof renderCoursesGrid === 'function') {
-    renderCoursesGrid();
-  }
-  if (currentCourse && typeof openCourseDetail === 'function') {
-    await openCourseDetail(currentCourse.id);
-  }
-  if (activeView === 'my-certs' && typeof loadMyCertificates === 'function') {
-    await loadMyCertificates();
-  }
-
-  showToast(`Hoş geldiniz, ${student.full_name} (${mode === 'civil' ? 'Sivil / T.C.' : 'Kurumsal / Sicil'}).`);
 }
 
-function logoutStudent() {
-  student = null;
-  localStorage.removeItem('msa_student');
-  renderStudentBanner();
-  if (typeof renderCoursesGrid === 'function') {
-    renderCoursesGrid();
+function canStudentAccessCourse(courseObj, activeStudent = student) {
+  const audience = courseObj?.audience_type || 'all';
+  if (audience === 'all') return true;
+  if (!activeStudent) return true;
+
+  const userType = activeStudent.login_type || 'sicil';
+  if (audience === 'corporate') {
+    return userType === 'sicil';
   }
-  if (currentCourse && typeof refreshCourseProgressState === 'function') {
-    refreshCourseProgressState();
+  if (audience === 'civil') {
+    return userType === 'tc';
   }
-  if (activeView === 'my-certs' && typeof loadMyCertificates === 'function') {
-    loadMyCertificates();
+  return true;
+}
+
+function getCourseRestrictionMessage(courseObj, activeStudent = student) {
+  const audience = courseObj?.audience_type || 'all';
+  const userType = activeStudent?.login_type || 'sicil';
+  if (audience === 'corporate' && userType === 'tc') {
+    return 'Bu eğitim yalnızca kurumsal (sicil numarası ile giriş yapan) katılımcılara açıktır. Sivil T.C. girişi ile bu eğitime giremezsiniz.';
   }
-  showToast('Oturum kapatıldı.');
+  if (audience === 'civil' && userType === 'sicil') {
+    return 'Bu eğitim yalnızca sivil (T.C. kimlik numarası ile giriş yapan) katılımcılara açıktır.';
+  }
+  return '';
+}
+
+function onStudentLoginTypeChange() {
+  const typeEl = document.getElementById('st-login-type');
+  const idLabel = document.getElementById('st-id-label');
+  const idInput = document.getElementById('st-sicil');
+  const rankLabel = document.getElementById('st-rank-label');
+  const rankInput = document.getElementById('st-rank');
+  if (!typeEl || !idLabel || !idInput || !rankLabel || !rankInput) return;
+
+  if (typeEl.value === 'tc') {
+    idLabel.textContent = 'T.C. Kimlik No (11 Hane) *';
+    idInput.placeholder = '11 haneli T.C. Kimlik Numarası';
+    idInput.maxLength = 11;
+    rankLabel.textContent = 'Unvan / Meslek (Sivil)';
+    rankInput.required = false;
+    rankInput.placeholder = 'Örn: Sivil Katılımcı, Öğrenci, Uzman...';
+  } else {
+    idLabel.textContent = 'Sicil Numarası *';
+    idInput.placeholder = 'Örn: 2025-B.19';
+    idInput.removeAttribute('maxLength');
+    rankLabel.textContent = 'Rütbe / Unvan *';
+    rankInput.required = true;
+    rankInput.placeholder = 'Örn: Başkomiser, Uzman, Memur...';
+  }
 }
 
 function renderStudentBanner() {
-  const banner = document.getElementById('student-session-banner');
-  const loginBtn = document.getElementById('btn-open-student-login');
-  const logoutBtn = document.getElementById('btn-student-logout');
+  const el = document.getElementById('active-student-label');
+  const sidebarEl = document.getElementById('sidebar-student-status');
+  const topLoginBtn = document.getElementById('btn-student-login-top');
+  const sidebarCertsBtn = document.getElementById('sidebar-my-certs-btn');
+  const sidebarLogoutBtn = document.getElementById('sidebar-logout-btn');
 
-  if (!student) {
-    if (banner) {
-      banner.innerHTML = `
-        <span class="text-xs text-slate-600">
-          Oturum açılmadı — <strong>T.C. Kimlik No (Sivil)</strong> veya <strong>Sicil No (Kurumsal)</strong> ile giriş yapabilirsiniz.
-        </span>`;
-    }
-    loginBtn?.classList.remove('hidden');
-    logoutBtn?.classList.add('hidden');
-    return;
-  }
+  if (!el) return;
 
-  const mode = student.login_type || (student.is_civil ? 'civil' : 'corporate');
-  const modeLabel = mode === 'civil' ? 'Sivil (T.C.)' : 'Kurumsal (Sicil)';
-  const modeBadgeClass = mode === 'civil'
-    ? 'bg-emerald-100 text-emerald-900 border border-emerald-200'
-    : 'bg-indigo-100 text-indigo-900 border border-indigo-200';
-
-  if (banner) {
-    banner.innerHTML = `
-      <div class="flex flex-wrap items-center gap-2 text-xs">
-        <span class="px-2.5 py-0.5 rounded-full font-bold ${modeBadgeClass}">${escapeHtml(modeLabel)}</span>
-        <strong class="text-slate-900">${escapeHtml(student.full_name)}</strong>
-        <span class="text-slate-500">(${escapeHtml(student.sicil_no)})</span>
-        ${student.rank ? `<span class="text-slate-600">• ${escapeHtml(student.rank)}</span>` : ''}
-      </div>`;
-  }
-  loginBtn?.classList.add('hidden');
-  logoutBtn?.classList.remove('hidden');
-}
-
-async function verifyStudentStillAllowed() {
-  if (!REQUIRE_ALLOWLIST || !sb || !student?.sicil_no) return;
-  const mode = student.login_type || (student.is_civil ? 'civil' : 'corporate');
-  const res = await checkStudentAllowlist(student.sicil_no, mode);
-  if (!res.allowed) {
-    logoutStudent();
-    showToast(res.message || 'İzin durumunuz güncellendiği için oturum kapatıldı.', true);
+  if (student) {
+    const displayName = formatDisplayName(student);
+    const idPrefix = student.login_type === 'tc' ? 'T.C.' : 'Sicil';
+    const extra = [student.email, student.phone].filter(Boolean).join(' • ');
+    el.innerHTML = `<strong class="text-slate-900">${escapeHtml(displayName)}</strong> (${idPrefix}: ${escapeHtml(student.sicil_no)})${extra ? ` <span class="text-slate-500">• ${escapeHtml(extra)}</span>` : ''}`;
+    if (sidebarEl) sidebarEl.textContent = `${displayName} (${student.sicil_no})`;
+    if (topLoginBtn) topLoginBtn.textContent = 'Profil / Bilgilerim';
+    sidebarCertsBtn?.classList.remove('hidden');
+    sidebarLogoutBtn?.classList.remove('hidden');
+  } else {
+    el.textContent = 'Henüz giriş yapılmadı';
+    if (sidebarEl) sidebarEl.textContent = 'Oturum kapalı';
+    if (topLoginBtn) topLoginBtn.textContent = 'Kullanıcı Girişi / Profilim';
+    sidebarCertsBtn?.classList.remove('hidden');
+    sidebarLogoutBtn?.classList.add('hidden');
   }
 }
 
 function prefillContactFormFromStudent() {
   if (!student) return;
-  const nameEl = document.getElementById('contact-name');
-  const idEl = document.getElementById('contact-sicil');
-  const rankEl = document.getElementById('contact-rank');
+  const nameEl = document.getElementById('cnt-name');
+  const rankEl = document.getElementById('cnt-rank');
+  const sicilEl = document.getElementById('cnt-sicil');
+  const bioEl = document.getElementById('cnt-bio');
+  const emailEl = document.getElementById('cnt-email');
+  const phoneEl = document.getElementById('cnt-phone');
 
-  if (nameEl && !nameEl.value.trim()) nameEl.value = student.full_name || '';
-  if (idEl && !idEl.value.trim()) idEl.value = student.sicil_no || '';
-  if (rankEl && !rankEl.value.trim()) rankEl.value = student.rank || '';
-      }
+  if (nameEl && !nameEl.value) nameEl.value = student.full_name || '';
+  if (rankEl && !rankEl.value) rankEl.value = student.rank || '';
+  if (sicilEl && !sicilEl.value) sicilEl.value = student.sicil_no || '';
+  if (bioEl && !bioEl.value) bioEl.value = student.bio || '';
+  if (emailEl && !emailEl.value) emailEl.value = student.email || '';
+  if (phoneEl && !phoneEl.value) phoneEl.value = student.phone || '';
+}
+
+function openStudentModal() {
+  const typeEl = document.getElementById('st-login-type');
+  if (typeEl) typeEl.value = student?.login_type || 'sicil';
+  onStudentLoginTypeChange();
+  document.getElementById('st-sicil').value = student?.sicil_no || '';
+  document.getElementById('st-rank').value = student?.rank || '';
+  document.getElementById('st-fullname').value = student?.full_name || '';
+  document.getElementById('st-email').value = student?.email || '';
+  document.getElementById('st-phone').value = student?.phone || '';
+  document.getElementById('st-bio').value = student?.bio || '';
+  document.getElementById('student-modal').classList.remove('hidden');
+}
+
+function closeStudentModal() {
+  document.getElementById('student-modal').classList.add('hidden');
+}
+
+function logoutStudent() {
+  student = null;
+  currentProgress = null;
+  localStorage.removeItem('msa_student');
+  renderStudentBanner();
+  if (typeof renderCoursesGrid === 'function') {
+    renderCoursesGrid();
+  }
+  if (currentCourse && typeof renderCourseDetail === 'function') {
+    renderCourseDetail();
+  }
+  showToast('Çıkış yapıldı.');
+}
+
+async function isSicilAllowed(sicilNo) {
+  const clean = normalizeSicil(sicilNo);
+  if (!clean) return { allowed: false, record: null };
+  if (!REQUIRE_ALLOWLIST || !sb) return { allowed: true, record: null };
+
+  const { data, error } = await sb
+    .from('allowed_students')
+    .select('sicil_no, rank, full_name')
+    .eq('sicil_no', clean)
+    .maybeSingle();
+
+  if (error) {
+    return { allowed: false, record: null, error };
+  }
+  return { allowed: Boolean(data), record: data || null };
+}
+
+async function verifyStudentStillAllowed() {
+  if (!student || !REQUIRE_ALLOWLIST || !sb) return true;
+  const check = await isSicilAllowed(student.sicil_no);
+  if (!check.allowed) {
+    student = null;
+    currentProgress = null;
+    localStorage.removeItem('msa_student');
+    renderStudentBanner();
+    showToast('Sicil/T.C. numaranız izinli listede bulunmadığı için oturum kapatıldı.', true);
+    return false;
+  }
+  return true;
+}
+
+async function saveStudentProfile(e) {
+  e.preventDefault();
+  const loginType = document.getElementById('st-login-type')?.value || 'sicil';
+  const rawId = document.getElementById('st-sicil').value;
+  const sicil_no = normalizeUserIdentifier(rawId, loginType);
+  const rank = document.getElementById('st-rank').value.trim() || (loginType === 'tc' ? 'Sivil Katılımcı' : '');
+  const full_name = document.getElementById('st-fullname').value.trim();
+  const email = document.getElementById('st-email').value.trim();
+  const phone = document.getElementById('st-phone').value.trim();
+  const bio = document.getElementById('st-bio').value.trim();
+
+  if (loginType === 'tc' && sicil_no.length !== 11) {
+    return showToast('Lütfen geçerli 11 haneli T.C. Kimlik Numarası girin.', true);
+  }
+  if (!sicil_no || !full_name || (loginType === 'sicil' && !rank)) {
+    return showToast('Lütfen zorunlu kimlik ve ad soyad alanlarını doldurun.', true);
+  }
+
+  const check = await isSicilAllowed(sicil_no);
+  if (check.error) {
+    return showToast('İzin listesi kontrol edilemedi: ' + check.error.message, true);
+  }
+  if (REQUIRE_ALLOWLIST && !check.allowed) {
+    return showToast('Bu sicil / T.C. numarası sisteme giriş için izinli değil. Yönetici ile görüşün.', true);
+  }
+
+  const isFirstLogin = !student || normalizeSicil(student.sicil_no) !== normalizeSicil(sicil_no);
+  const finalRank = rank || (check.record?.rank || '').trim();
+  const finalName = full_name || (check.record?.full_name || '').trim();
+
+  student = { sicil_no, login_type: loginType, rank: finalRank, full_name: finalName, email, phone, bio };
+  localStorage.setItem('msa_student', JSON.stringify(student));
+  renderStudentBanner();
+  prefillContactFormFromStudent();
+  closeStudentModal();
+
+  if (typeof renderCoursesGrid === 'function') {
+    renderCoursesGrid();
+  }
+
+  if (sb && currentCourse && typeof loadCourseProgress === 'function') {
+    await loadCourseProgress();
+    if (typeof renderCourseDetail === 'function') renderCourseDetail();
+    if (typeof renderLessonList === 'function') renderLessonList();
+  }
+
+  const idPrefix = loginType === 'tc' ? 'T.C. No' : 'Sicil No';
+  const fullLabel = [finalRank, finalName].filter(Boolean).join(' ');
+  const tgMsg = isFirstLogin
+    ? `🆕 Ms-Academia Yeni Katılımcı Girişi\nTür: ${loginType === 'tc' ? 'Sivil (T.C.)' : 'Kurumsal (Sicil)'}\nAd Soyad: ${fullLabel}\n${idPrefix}: ${sicil_no}${email ? `\nE-posta: ${email}` : ''}${phone ? `\nTelefon: ${phone}` : ''}`
+    : `✏️ Ms-Academia Katılımcı Profil Güncellemesi\nTür: ${loginType === 'tc' ? 'Sivil (T.C.)' : 'Kurumsal (Sicil)'}\nAd Soyad: ${fullLabel}\n${idPrefix}: ${sicil_no}${email ? `\nE-posta: ${email}` : ''}${phone ? `\nTelefon: ${phone}` : ''}${bio ? `\nNot: ${bio}` : ''}`;
+
+  await notifyTelegram(tgMsg);
+  showToast('Katılımcı bilgileri kaydedildi.');
+}
+
+async function sendContactQuestion(e) {
+  e.preventDefault();
+
+  const senderName = (document.getElementById('cnt-name')?.value || '').trim();
+  const rank = (document.getElementById('cnt-rank')?.value || '').trim();
+  const sicilNo = normalizeSicil(document.getElementById('cnt-sicil')?.value || '');
+  const bio = (document.getElementById('cnt-bio')?.value || '').trim();
+  const email = (document.getElementById('cnt-email')?.value || '').trim();
+  const phone = (document.getElementById('cnt-phone')?.value || '').trim();
+  const topic = (document.getElementById('cnt-topic')?.value || '').trim();
+  const message = (document.getElementById('cnt-message')?.value || '').trim();
+
+  if (!senderName || !topic || !message) {
+    return showToast('Lütfen zorunlu alanları (Ad Soyad, Konu, Mesaj) doldurun.', true);
+  }
+
+  if (sb) {
+    const payload = {
+      sender_name: senderName,
+      rank: rank || null,
+      sicil_no: sicilNo || null,
+      bio: bio || null,
+      email: email || null,
+      phone: phone || null,
+      topic,
+      message
+    };
+    const { error } = await sb.from('support_messages').insert(payload);
+    if (error) {
+      console.warn('support_messages kayıt uyarısı:', error.message);
+    }
+  }
+
+  const tgText = [
+    '📩 Ms-Academia İletişim / Başvuru Mesajı',
+    `Ad Soyad: ${senderName}`,
+    rank ? `Rütbe/Unvan: ${rank}` : null,
+    sicilNo ? `Sicil/T.C.: ${sicilNo}` : null,
+    bio ? `Birim/Görev: ${bio}` : null,
+    email ? `E-posta: ${email}` : null,
+    phone ? `Telefon: ${phone}` : null,
+    `Konu: ${topic}`,
+    `Mesaj: ${message}`
+  ].filter(Boolean).join('\n');
+
+  const sent = await notifyTelegram(tgText);
+  if (sent) {
+    showToast('Mesajınız / başvurunuz Telegram ile iletildi.');
+    e.target.reset();
+    prefillContactFormFromStudent();
+    if (adminUnlocked && typeof loadSupportMessages === 'function') {
+      loadSupportMessages();
+    }
+  } else {
+    showToast('Telegram bildirimi gönderilemedi. Bot ayarlarını kontrol edin.', true);
+  }
+    }
