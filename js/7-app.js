@@ -6,13 +6,13 @@ let activeView = 'home';
 
 function updateSeoMeta(viewName) {
   const titles = {
-    home: 'Msb-Academi | Çevrimiçi Eğitim, Katılım Belgesi ve Sertifika Portalı',
-    courses: 'Eğitimler | Msb-Academi Portalı',
-    categories: 'Eğitim Kategorileri | Msb-Academi Portalı',
-    'my-certs': 'Belgelerim | Msb-Academi Portalı',
-    verify: 'Belge Doğrulama | Msb-Academi Portalı',
-    contact: 'İletişim ve Başvuru | Msb-Academi Portalı',
-    admin: 'Yönetici Paneli | Msb-Academi Portalı'
+    home: 'Ms-Academia | Çevrimiçi Eğitim, Katılım Belgesi ve Sertifika Portalı',
+    courses: 'Eğitimler | Ms-Academia Portalı',
+    categories: 'Eğitim Kategorileri | Ms-Academia Portalı',
+    'my-certs': 'Belgelerim | Ms-Academia Portalı',
+    verify: 'Belge Doğrulama | Ms-Academia Portalı',
+    contact: 'İletişim ve Başvuru | Ms-Academia Portalı',
+    admin: 'Yönetici Paneli | Ms-Academia Portalı'
   };
   document.title = titles[viewName] || titles.home;
 }
@@ -126,20 +126,7 @@ async function saveSupabaseConfig(e) {
   await bootstrapAppData();
 }
 
-async function syncAdminSessionState() {
-  if (!sb?.auth?.getSession) {
-    adminUnlocked = false;
-    return;
-  }
-  const { data } = await sb.auth.getSession();
-  adminUnlocked = Boolean(data?.session);
-}
-
 async function bootstrapAppData() {
-  if (sb) {
-    await syncAdminSessionState();
-  }
-
   if (typeof renderStudentBanner === 'function') renderStudentBanner();
   if (typeof prefillContactFormFromStudent === 'function') prefillContactFormFromStudent();
   if (typeof renderTelegramStatus === 'function') renderTelegramStatus();
