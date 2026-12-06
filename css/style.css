@@ -1,6 +1,4 @@
-/* =========================================================
-   MSB-ACADEMI | ÖZEL STİL VE YAZDIRMA DÜZENİ
-   ========================================================= */
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Cinzel:wght@600;700&display=swap');
 
 :root {
   --msb-navy: #0f172a;
@@ -14,73 +12,53 @@ html {
 }
 
 body {
+  font-family: 'Plus Jakarta Sans', sans-serif;
   background-color: var(--msb-surface);
   color: var(--msb-navy);
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
-/* Özel İnce Kaydırma Çubuğu */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+.cert-frame {
+  background: #d8d3c8;
+  padding: 16px;
+  border-radius: 8px;
+  box-shadow: 0 20px 45px rgba(15, 23, 42, 0.16);
 }
 
-::-webkit-scrollbar-track {
-  background: #f1f5f9;
+.cert-sheet {
+  position: relative;
+  background:
+    radial-gradient(circle at 12% 18%, rgba(120, 108, 86, 0.08), transparent 40%),
+    radial-gradient(circle at 88% 82%, rgba(120, 108, 86, 0.09), transparent 45%),
+    repeating-linear-gradient(45deg, rgba(95, 86, 70, 0.03) 0px, rgba(95, 86, 70, 0.03) 2px, transparent 2px, transparent 10px),
+    #dcd7cc;
+  border: 10px solid #c6bfb0;
+  outline: 2px solid #8f8675;
+  outline-offset: -16px;
+  padding: 32px 40px;
+  color: #2f2c26;
+  min-height: 490px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 }
 
-::-webkit-scrollbar-thumb {
-  background: #94a3b8;
-  border-radius: 9999px;
+.cert-title {
+  font-family: 'Cinzel', serif;
+  letter-spacing: 0.12em;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: #64748b;
-}
-
-/* Modal ve Panel Geçiş Yumuşaklığı */
-[id$="-modal"]:not(.hidden) {
-  animation: msbFadeIn 0.16s ease-out;
-}
-
-@keyframes msbFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* Sertifika / Belge Çerçeve Detayı */
-#certificate-modal .cert-paper {
-  background: linear-gradient(180deg, #ffffff 0%, #fcfdff 100%);
-  box-shadow: 0 24px 60px -15px rgba(15, 23, 42, 0.28);
-}
-
-/* Yazdırma ve PDF Kaydetme Kuralları */
 @media print {
-  body > *:not(#certificate-modal) {
+  body > *:not(#print-portal) {
     display: none !important;
   }
 
-  #certificate-modal {
+  #print-portal {
+    display: block !important;
     position: static !important;
-    inset: auto !important;
-    background: #ffffff !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    overflow: visible !important;
-  }
-
-  #certificate-modal > div {
-    max-width: 100% !important;
     width: 100% !important;
     margin: 0 !important;
-    box-shadow: none !important;
-    border-width: 3px !important;
+    padding: 0 !important;
+    background: #ffffff !important;
   }
 
   .no-print {
