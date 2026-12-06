@@ -5,12 +5,14 @@
 const PORTAL_NAME = 'Msb-Academi';
 const PORTAL_BASE_URL = 'https://dogamanzara243-hue.github.io/Msb-Academi/';
 
-const DEFAULT_SUPABASE_URL = 'https://ihcsdndxmxafafdqkpap.supabase.co';
-const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_yOYQ53T5tj9mY9ScnpHCGQ_6Pv-m0tV';
-
-// İsteğe bağlı doğrudan Telegram Bot API ayarları (boşsa Supabase Edge Function 'notify-telegram' çağrılır)
-const TELEGRAM_BOT_TOKEN = '';
-const TELEGRAM_CHAT_ID = '';
+// 1. SUPABASE AYARLARI
+    const DEFAULT_SB_URL = 'https://ihcsdndxmxafafdqkpap.supabase.co';
+    const DEFAULT_SB_KEY = 'sb_publishable_yOYQ53T5tj9mY9ScnpHCGQ_6Pv-m0tV';
+    // 2. YÖNETİCİ ŞİFRESİ
+    const DEFAULT_ADMIN_PASS = '194639bbb'
+    // 4. TELEGRAM BİLDİRİM AYARLARI
+    const TG_BOT_TOKEN = '9238868792:AAEpLAt6GUgBhkQazWEnjKyo_Ews1bcnchY';
+    const TG_CHAT_ID = '6080654699';
 
 const REQUIRE_ALLOWLIST = true;
 const PAGE_SIZE_20 = 20;
