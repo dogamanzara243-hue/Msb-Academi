@@ -1,353 +1,500 @@
 // =========================================================
-// 6. BAŞVURU / MESAJ KUTUSU, REKLAM, KATILIM TAKİBİ VE PDF ÇİZELGESİ
+// 6. YÖNETİCİ RAPORLARI: BAŞVURULAR, KATILIM TAKİBİ & PDF ÇİZELGESİ
 // =========================================================
 
-let adPlacementMode = 'both';
-let latestTrackingRows = [];
+let cachedTrackingEnrichedRows = [];
 
-async function submitSupportMessage(e) {
-  e.preventDefault();
-  if (!sb) {
-    return showToast('Supabase bağlantısı kurulmamış.', true);
+function detectIdentifierType(rawId) {
+  const clean = normalizeSicil(rawId || '');
+  return /^\d{11}$/.test(clean) ? 'tc' : 'sicil';
+}
+
+function formatIdentifierLabel(rawId) {
+  const clean = normalizeSicil(rawId || '');
+  if (!clean) return '-';
+  if (/^\d{11}$/.test(clean)) {
+    return `T.C. No: ${clean}`;
   }
+  return `Sicil No: ${clean}`;
+}
 
-  const senderName = (document.getElementById('contact-name')?.value || '').trim();
-  const sicilNo = normalizeSicil(document.getElementById('contact-sicil')?.value || '');
-  const rank = (document.getElementById('contact-rank')?.value || '').trim();
-  const message = (document.getElementById('contact-message')?.value || '').trim();
+function formatAudienceLabel(audienceType) {
+  const type = audienceType || 'all';
+  if (type === 'corporate') return 'Kurumsal (Sadece Sicil)';
+  if (type === 'civil') return 'Sivil (Sadece T.C.)';
+  return 'Herkese Açık (Sicil + T.C.)';
+}
 
-  if (!senderName || !message) {
-    return showToast('Ad Soyad ve mesaj/başvuru metni zorunludur.', true);
+function getAudienceMismatchNote(rawId, audienceType) {
+  const idType = detectIdentifierType(rawId);
+  const type = audienceType || 'all';
+  if (type === 'corporate' && idType === 'tc') {
+    return 'Sivil T.C. / Kurumsal Uyumsuz';
   }
-
-  const payload = {
-    sender_name: senderName,
-    sicil_no: sicilNo || null,
-    rank: rank || null,
-    message
-  };
-
-  const { error } = await sb.from('support_messages').insert(payload);
-  if (error) {
-    return showToast('Başvuru/mesaj kaydedilemedi: ' + error.message, true);
+  if (type === 'civil' && idType === 'sicil') {
+    return 'Kurumsal Sicil / Sivil Uyumsuz';
   }
-
-  if (typeof notifyTelegram === 'function') {
-    await notifyTelegram(
-      `📩 Yeni Başvuru / İletişim Mesajı (Msb-Academi)\n• Gönderen: ${senderName}\n• Sicil / T.C.: ${sicilNo || 'Belirtilmedi'}\n• Unvan / Tür: ${rank || 'Belirtilmedi'}\n• Mesaj: ${message}`
-    );
-  }
-
-  document.getElementById('contact-message').value = '';
-  showToast('Başvurunuz/mesajınız iletildi.');
-
-  if (adminUnlocked) {
-    await loadSupportMessages();
-  }
+  return '';
 }
 
 async function loadSupportMessages() {
-  const listEl = document.getElementById('admin-messages-list');
-  if (!listEl) return;
+  const box = document.getElementById('admin-support-list');
+  if (!box) return;
   if (!sb) {
-    listEl.innerHTML = '<div class="text-xs text-amber-700">Supabase bağlantısı bekleniyor.</div>';
+    box.innerHTML = '<div class="text-slate-500">Supabase bağlantısı yok.</div>';
     return;
   }
 
   const { data, error } = await sb
     .from('support_messages')
     .select('*')
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    .limit(50);
 
   if (error) {
-    listEl.innerHTML = `<div class="text-xs text-red-600">${escapeHtml(error.message)}</div>`;
+    box.innerHTML = `<div class="text-red-600">Başvurular yüklenemedi: ${escapeHtml(error.message)}</div>`;
     return;
   }
 
-  const rows = data || [];
-  listEl.innerHTML = rows.length
-    ? rows.map(m => `
-        <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5 text-xs">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <strong class="text-slate-900">${escapeHtml(m.sender_name)}</strong>
-              ${m.sicil_no ? `<span class="ml-2 font-mono text-slate-600">${escapeHtml(m.sicil_no)}</span>` : ''}
-              ${m.rank ? `<span class="ml-2 text-slate-500">• ${escapeHtml(m.rank)}</span>` : ''}
-            </div>
-            <div class="flex items-center gap-3">
-              <span class="text-[11px] text-slate-400">${escapeHtml(String(m.created_at || '').slice(0, 16).replace('T', ' '))}</span>
-              <button type="button" onclick="deleteSupportMessage('${escapeJs(m.id)}')" class="text-red-600 font-bold hover:underline">Sil</button>
-            </div>
-          </div>
-          <p class="text-slate-700 whitespace-pre-line">${escapeHtml(m.message)}</p>
-        </div>`).join('')
-    : '<div class="text-xs text-slate-500">Henüz gelen başvuru veya mesaj yok.</div>';
-}
-
-async function deleteSupportMessage(id) {
-  if (!sb || !id) return;
-  const { error } = await sb.from('support_messages').delete().eq('id', id);
-  if (error) return showToast('Mesaj silinemedi: ' + error.message, true);
-  showToast('Mesaj silindi.');
-  await loadSupportMessages();
-}
-
-function syncAdLayoutControls() {
-  const savedMode = localStorage.getItem('msa_ad_placement_mode') || 'both';
-  adPlacementMode = savedMode;
-  const sel = document.getElementById('admin-ad-layout-mode');
-  if (sel) sel.value = savedMode;
-}
-
-async function saveAdLayoutMode() {
-  const sel = document.getElementById('admin-ad-layout-mode');
-  adPlacementMode = sel?.value || 'both';
-  localStorage.setItem('msa_ad_placement_mode', adPlacementMode);
-  showToast('Duyuru/reklam yerleşim tercihi kaydedildi.');
-  await loadPublicAds();
-}
-
-async function loadPublicAds() {
-  const topSlot = document.getElementById('public-ads-top');
-  const bottomSlot = document.getElementById('public-ads-bottom');
-  if (!topSlot && !bottomSlot) return;
-
-  if (!sb) {
-    if (topSlot) topSlot.innerHTML = '';
-    if (bottomSlot) bottomSlot.innerHTML = '';
+  const list = data || [];
+  if (!list.length) {
+    box.innerHTML = '<div class="text-slate-500">Henüz gelen başvuru veya mesaj bulunmuyor.</div>';
     return;
   }
 
-  const { data } = await sb
-    .from('ads')
-    .select('*')
-    .eq('is_active', true)
-    .order('created_at', { ascending: false });
+  box.innerHTML = list.map(m => {
+    const cleanId = normalizeSicil(m.sicil_no || '');
+    const idBadge = cleanId ? formatIdentifierLabel(cleanId) : 'Kimlik Belirtilmemiş';
+    const meta = [
+      m.rank,
+      idBadge,
+      m.bio ? `Birim: ${m.bio}` : null,
+      m.email ? `E-posta: ${m.email}` : null,
+      m.phone ? `Tel: ${m.phone}` : null
+    ].filter(Boolean).join(' • ');
 
-  const activeAds = data || [];
-  if (!activeAds.length) {
-    if (topSlot) topSlot.innerHTML = '';
-    if (bottomSlot) bottomSlot.innerHTML = '';
-    return;
-  }
-
-  const renderCards = (items) => `
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-      ${items.map(ad => `
-        <div class="p-3.5 rounded-2xl border border-blue-200/80 bg-blue-50/60 flex items-center justify-between gap-3">
-          <div class="flex items-center gap-3 min-w-0">
-            ${ad.image_url ? `<img src="${escapeHtml(ad.image_url)}" alt="${escapeHtml(ad.title)}" class="w-14 h-14 rounded-xl object-cover shrink-0" />` : ''}
-            <div class="min-w-0">
-              <div class="text-[10px] font-bold uppercase tracking-wider text-blue-800">Duyuru / Panosu</div>
-              <div class="font-bold text-xs sm:text-sm text-slate-900 truncate">${escapeHtml(ad.title)}</div>
-            </div>
-          </div>
-          ${ad.target_url ? `<a href="${escapeHtml(ad.target_url)}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-xl bg-blue-900 text-white text-xs font-bold shrink-0">İncele</a>` : ''}
-        </div>`).join('')}
-    </div>`;
-
-  const topItems = activeAds.filter(a => (a.placement || 'top') === 'top');
-  const bottomItems = activeAds.filter(a => a.placement === 'bottom');
-
-  if (topSlot) {
-    topSlot.innerHTML = (adPlacementMode === 'bottom' || !topItems.length) ? '' : renderCards(topItems);
-  }
-  if (bottomSlot) {
-    bottomSlot.innerHTML = (adPlacementMode === 'top' || !bottomItems.length) ? '' : renderCards(bottomItems);
-  }
-}
-
-async function loadAdsAdmin() {
-  const listEl = document.getElementById('admin-ads-list');
-  if (!listEl) return;
-  if (!sb) return;
-
-  const { data, error } = await sb.from('ads').select('*').order('created_at', { ascending: false });
-  if (error) {
-    listEl.innerHTML = `<div class="text-xs text-red-600">${escapeHtml(error.message)}</div>`;
-    return;
-  }
-
-  const rows = data || [];
-  listEl.innerHTML = rows.length
-    ? rows.map(a => `
-        <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2 text-xs">
+    return `
+      <div class="p-3.5 rounded-xl bg-white border border-sky-200 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <strong>${escapeHtml(a.title)}</strong>
-            <span class="ml-2 text-slate-500">[${escapeHtml(a.placement || 'top')}]</span>
-            <span class="ml-2 font-bold ${a.is_active ? 'text-emerald-700' : 'text-slate-400'}">${a.is_active ? 'Aktif' : 'Pasif'}</span>
+            <strong class="text-slate-900 text-sm">${escapeHtml(m.sender_name || 'İsimsiz')}</strong>
+            <span class="ml-2 px-2 py-0.5 rounded bg-sky-100 text-sky-900 font-bold">${escapeHtml(m.topic || 'Başvuru')}</span>
           </div>
           <div class="flex items-center gap-2">
-            <button type="button" onclick="toggleAdActive('${escapeJs(a.id)}', ${!a.is_active})" class="px-2.5 py-1 rounded bg-slate-200 font-bold">
-              ${a.is_active ? 'Pasif Yap' : 'Aktif Et'}
-            </button>
-            <button type="button" onclick="deleteAd('${escapeJs(a.id)}')" class="text-red-600 font-bold hover:underline">Sil</button>
+            <span class="text-[11px] text-slate-400">${m.created_at ? new Date(m.created_at).toLocaleString('tr-TR') : ''}</span>
+            ${cleanId
+              ? `<button type="button" onclick="approveApplicantToAllowlist('${escapeJs(cleanId)}', '${escapeJs(m.sender_name || '')}', '${escapeJs(m.rank || '')}')"
+                   class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold">
+                   İzin Listesine Ekle
+                 </button>`
+              : ''
+            }
           </div>
-        </div>`).join('')
-    : '<div class="text-xs text-slate-500">Duyuru/reklam kaydı yok.</div>';
+        </div>
+        ${meta ? `<div class="text-[11px] font-semibold text-slate-600">${escapeHtml(meta)}</div>` : ''}
+        <div class="text-slate-800 whitespace-pre-line bg-slate-50 p-2.5 rounded-lg border border-slate-100">${escapeHtml(m.message || '')}</div>
+      </div>
+    `;
+  }).join('');
 }
 
-async function addAdForAdmin(e) {
-  e.preventDefault();
-  if (!sb) return showToast('Supabase bağlantısı kurulmamış.', true);
+async function approveApplicantToAllowlist(sicilNo, fullName, rank) {
+  if (!sb) return;
+  const clean = normalizeSicil(sicilNo);
+  if (!clean) return;
+  const { error } = await sb.from('allowed_students').upsert({
+    sicil_no: clean,
+    full_name: fullName || null,
+    rank: rank || null
+  }, { onConflict: 'sicil_no' });
 
-  const title = (document.getElementById('admin-ad-title')?.value || '').trim();
-  const imageUrl = (document.getElementById('admin-ad-image')?.value || '').trim();
-  const targetUrl = (document.getElementById('admin-ad-url')?.value || '').trim();
-  const placement = document.getElementById('admin-ad-placement')?.value || 'top';
-
-  if (!title) return showToast('Duyuru/reklam başlığı zorunludur.', true);
-
-  const { error } = await sb.from('ads').insert({
-    title,
-    image_url: imageUrl || null,
-    target_url: targetUrl || null,
-    placement,
-    is_active: true
-  });
-
-  if (error) return showToast('Kayıt eklenemedi: ' + error.message, true);
-
-  document.getElementById('admin-ad-title').value = '';
-  document.getElementById('admin-ad-image').value = '';
-  document.getElementById('admin-ad-url').value = '';
-  showToast('Duyuru/reklam eklendi.');
-  await loadAdsAdmin();
-  await loadPublicAds();
+  if (error) return showToast('İzin listesine eklenemedi: ' + error.message, true);
+  showToast(`${formatIdentifierLabel(clean)} izin listesine eklendi.`);
+  loadAllowedStudents();
 }
 
-async function toggleAdActive(id, nextActive) {
-  if (!sb || !id) return;
-  const { error } = await sb.from('ads').update({ is_active: Boolean(nextActive) }).eq('id', id);
-  if (error) return showToast('Durum güncellenemedi: ' + error.message, true);
-  await loadAdsAdmin();
-  await loadPublicAds();
+function populateTrackingCourseFilter() {
+  const sel = document.getElementById('adm-track-course-filter');
+  if (!sel) return;
+  const prev = sel.value || 'ALL';
+  const opts = ['<option value="ALL">Tüm Eğitimler</option>'].concat(
+    courses.map(c => {
+      const aud = formatAudienceLabel(c.audience_type);
+      return `<option value="${escapeHtml(c.id)}">${escapeHtml(c.title)} (${escapeHtml(aud)})</option>`;
+    })
+  );
+  sel.innerHTML = opts.join('');
+  if (Array.from(sel.options).some(o => o.value === prev)) {
+    sel.value = prev;
+  }
 }
 
-async function deleteAd(id) {
-  if (!sb || !id) return;
-  const { error } = await sb.from('ads').delete().eq('id', id);
-  if (error) return showToast('Kayıt silinemedi: ' + error.message, true);
-  await loadAdsAdmin();
-  await loadPublicAds();
+function getParticipantStatusInfo(row, courseObj) {
+  const doneCount = Array.isArray(row.completed_lesson_ids) ? row.completed_lesson_ids.length : 0;
+  const courseLessons = currentLessons && currentCourse?.id === row.course_id
+    ? currentLessons.length
+    : Number(courseObj?.total_lessons || 0);
+
+  if (row.passed || (courseLessons > 0 && doneCount >= courseLessons && row.quiz_score !== null && row.quiz_score !== undefined)) {
+    return {
+      key: 'completed',
+      label: row.passed ? 'Eğitimi Bitirdi (Belge Hazır)' : 'Dersleri Tamamladı',
+      badgeClass: 'bg-emerald-100 text-emerald-900'
+    };
+  }
+  if (doneCount > 1) {
+    return {
+      key: 'in_progress',
+      label: 'Eğitime Devam Ediyor',
+      badgeClass: 'bg-amber-100 text-amber-900'
+    };
+  }
+  return {
+    key: 'new',
+    label: 'Eğitime İlk Defa Başladı',
+    badgeClass: 'bg-blue-100 text-blue-900'
+  };
 }
 
 async function loadAdminTracking() {
-  const tbody = document.getElementById('admin-tracking-tbody');
-  if (!tbody) return;
-
+  const box = document.getElementById('admin-tracking-box');
+  if (!box) return;
   if (!sb) {
-    tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-xs text-amber-700">Supabase bağlantısı bekleniyor.</td></tr>';
+    box.innerHTML = '<div class="text-slate-500">Supabase bağlantısı yok.</div>';
     return;
   }
 
-  tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-xs text-slate-500">Katılım kayıtları yükleniyor...</td></tr>';
+  populateTrackingCourseFilter();
 
-  const [{ data: progData, error: progErr }, { data: certData, error: certErr }] = await Promise.all([
+  const [{ data: progData, error: progErr }, { data: certData }, { data: lessonCountsData }] = await Promise.all([
     sb.from('user_progress').select('*').order('updated_at', { ascending: false }),
-    sb.from('certificates').select('*').order('created_at', { ascending: false })
+    sb.from('certificates').select('*'),
+    sb.from('lessons').select('course_id')
   ]);
 
-  if (progErr || certErr) {
-    tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-xs text-red-600">${escapeHtml((progErr || certErr).message)}</td></tr>`;
+  if (progErr) {
+    box.innerHTML = `<div class="text-red-600">Katılım verileri alınamadı: ${escapeHtml(progErr.message)}</div>`;
     return;
   }
 
-  const courseMap = new Map(courses.map(c => [String(c.id), c]));
-  const certMap = new Map((certData || []).map(cert => [`${normalizeSicil(cert.sicil_no)}__${cert.course_id}`, cert]));
+  const lessonCountByCourse = {};
+  (lessonCountsData || []).forEach(l => {
+    lessonCountByCourse[l.course_id] = (lessonCountByCourse[l.course_id] || 0) + 1;
+  });
 
-  latestTrackingRows = (progData || []).map(p => {
-    const c = courseMap.get(String(p.course_id));
-    const cert = certMap.get(`${normalizeSicil(p.sicil_no)}__${p.course_id}`) || null;
-    const completedCount = Array.isArray(p.completed_lessons) ? p.completed_lessons.length : 0;
-
-    return {
-      sicil_no: p.sicil_no,
-      full_name: p.full_name || '',
-      rank: p.rank || '',
-      course_title: c?.title || cert?.course_title || 'Eğitim',
-      completed_count: completedCount,
-      quiz_passed: Boolean(p.quiz_passed),
-      score: cert?.score ?? null,
-      certificate_no: cert?.certificate_no || p.certificate_no || '-'
+  const courseMap = {};
+  courses.forEach(c => {
+    courseMap[c.id] = {
+      ...c,
+      total_lessons: lessonCountByCourse[c.id] || 0
     };
   });
 
-  if (!latestTrackingRows.length) {
-    tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-xs text-slate-500">Henüz katılım veya ilerleme kaydı bulunmuyor.</td></tr>';
+  const certMap = {};
+  (certData || []).forEach(cert => {
+    certMap[`${normalizeSicil(cert.sicil_no)}__${cert.course_id}`] = cert;
+  });
+
+  cachedTrackingEnrichedRows = (progData || []).map(row => {
+    const cleanId = normalizeSicil(row.sicil_no);
+    const courseObj = courseMap[row.course_id] || {
+      id: row.course_id,
+      title: row.course_id,
+      audience_type: 'all',
+      total_lessons: 0
+    };
+    const cert = certMap[`${cleanId}__${row.course_id}`] || null;
+    const statusInfo = getParticipantStatusInfo(row, courseObj);
+    const doneCount = Array.isArray(row.completed_lesson_ids) ? row.completed_lesson_ids.length : 0;
+    const audienceType = courseObj.audience_type || 'all';
+    const audienceLabel = formatAudienceLabel(audienceType);
+    const mismatchNote = getAudienceMismatchNote(cleanId, audienceType);
+
+    return {
+      ...row,
+      sicil_no: cleanId,
+      id_type: detectIdentifierType(cleanId),
+      id_label: formatIdentifierLabel(cleanId),
+      course_id: row.course_id,
+      course_title: courseObj.title || row.course_id,
+      audience_type: audienceType,
+      audience_label: audienceLabel,
+      mismatch_note: mismatchNote,
+      total_lessons: courseObj.total_lessons || 0,
+      done_count: doneCount,
+      status_info: statusInfo,
+      cert_no: cert?.cert_no || '-'
+    };
+  });
+
+  onTrackingFilterChange(true);
+}
+
+function getFilteredTrackingRows() {
+  const searchVal = normalizeSicil(document.getElementById('adm-track-search')?.value || '');
+  const courseFilter = document.getElementById('adm-track-course-filter')?.value || 'ALL';
+  const statusFilter = document.getElementById('adm-track-status-filter')?.value || 'ALL';
+
+  return cachedTrackingEnrichedRows.filter(item => {
+    if (courseFilter !== 'ALL' && item.course_id !== courseFilter) return false;
+    if (statusFilter !== 'ALL' && item.status_info.key !== statusFilter) return false;
+    if (searchVal) {
+      const hay = normalizeSicil([
+        item.sicil_no,
+        item.full_name,
+        item.course_title,
+        item.audience_label,
+        item.id_label
+      ].filter(Boolean).join(' '));
+      if (!hay.includes(searchVal)) return false;
+    }
+    return true;
+  });
+}
+
+function rebuildBatchSelect(filteredRows) {
+  const batchSel = document.getElementById('adm-track-batch-filter');
+  if (!batchSel) return;
+
+  const totalBatches = Math.ceil(filteredRows.length / 20);
+  const prev = batchSel.value || 'ALL';
+
+  const opts = ['<option value="ALL">Tüm 20\'lik Gruplar</option>'];
+  for (let i = 0; i < totalBatches; i++) {
+    const start = i * 20 + 1;
+    const end = Math.min((i + 1) * 20, filteredRows.length);
+    opts.push(`<option value="${i}">${i + 1}. Grup (${start}-${end}. Kişi)</option>`);
+  }
+
+  batchSel.innerHTML = opts.join('');
+  if (Array.from(batchSel.options).some(o => o.value === prev)) {
+    batchSel.value = prev;
+  } else {
+    batchSel.value = 'ALL';
+  }
+}
+
+function onTrackingFilterChange(resetBatch = false) {
+  const filtered = getFilteredTrackingRows();
+  if (resetBatch) {
+    const batchSel = document.getElementById('adm-track-batch-filter');
+    if (batchSel) batchSel.value = 'ALL';
+  }
+  rebuildBatchSelect(filtered);
+  renderTrackingTableAndSummary();
+}
+
+function getActiveBatchRows(filteredRows) {
+  const batchVal = document.getElementById('adm-track-batch-filter')?.value || 'ALL';
+  if (batchVal === 'ALL') return filteredRows;
+  const idx = Number(batchVal);
+  if (Number.isNaN(idx) || idx < 0) return filteredRows;
+  return filteredRows.slice(idx * 20, (idx + 1) * 20);
+}
+
+function renderTrackingTableAndSummary() {
+  const box = document.getElementById('admin-tracking-box');
+  const summaryEl = document.getElementById('adm-track-filter-summary');
+  if (!box) return;
+
+  const filtered = getFilteredTrackingRows();
+  const visibleRows = getActiveBatchRows(filtered);
+
+  if (summaryEl) {
+    const batchVal = document.getElementById('adm-track-batch-filter')?.value || 'ALL';
+    const batchText = batchVal === 'ALL' ? 'Tüm Gruplar' : `${Number(batchVal) + 1}. 20'lik Grup`;
+    summaryEl.textContent = `${visibleRows.length} / ${filtered.length} Kayıt (${batchText})`;
+  }
+
+  if (!visibleRows.length) {
+    box.innerHTML = '<div class="text-slate-500 py-4">Seçili filtrelere uygun katılım kaydı bulunamadı.</div>';
     return;
   }
 
-  tbody.innerHTML = latestTrackingRows.map(r => `
-    <tr class="border-b border-slate-100 hover:bg-slate-50 text-xs">
-      <td class="p-3 font-mono font-bold text-slate-800">${escapeHtml(r.sicil_no)}</td>
-      <td class="p-3 font-semibold text-slate-900">${escapeHtml([r.rank, r.full_name].filter(Boolean).join(' ') || r.full_name)}</td>
-      <td class="p-3 text-slate-700">${escapeHtml(r.course_title)}</td>
-      <td class="p-3 text-center font-bold">${r.completed_count}</td>
-      <td class="p-3 text-center">
-        ${r.quiz_passed
-          ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-bold">Başarılı${r.score !== null ? ` (%${r.score})` : ''}</span>`
-          : `<span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold">Devam / Bekliyor</span>`}
-      </td>
-      <td class="p-3 font-mono text-slate-700">${escapeHtml(r.certificate_no)}</td>
-    </tr>`).join('');
-}
-
-function printAttendanceReportPdf() {
-  if (!latestTrackingRows.length) {
-    return showToast('Yazdırılacak katılım/çizelge kaydı bulunmuyor.', true);
-  }
-
-  const rowsHtml = latestTrackingRows.map((r, i) => `
-    <tr>
-      <td>${i + 1}</td>
-      <td>${escapeHtml(r.sicil_no)}</td>
-      <td>${escapeHtml([r.rank, r.full_name].filter(Boolean).join(' ') || r.full_name)}</td>
-      <td>${escapeHtml(r.course_title)}</td>
-      <td style="text-align:center;">${r.completed_count}</td>
-      <td style="text-align:center;">${r.quiz_passed ? 'Başarılı' : 'Devam Ediyor'}</td>
-      <td>${escapeHtml(r.certificate_no)}</td>
-    </tr>`).join('');
-
-  const printWin = window.open('', '_blank', 'width=960,height=700');
-  if (!printWin) {
-    return showToast('Yazdırma penceresi açılamadı; tarayıcı engelleyicisini kontrol edin.', true);
-  }
-
-  printWin.document.write(`<!doctype html>
-  <html lang="tr">
-  <head>
-    <meta charset="utf-8" />
-    <title>Msb-Academi Katılım ve Belge Çizelgesi</title>
-    <style>
-      body { font-family: Arial, sans-serif; padding: 24px; color: #0f172a; }
-      h1 { font-size: 18px; margin: 0 0 4px; }
-      p { font-size: 12px; color: #475569; margin: 0 0 16px; }
-      table { width: 100%; border-collapse: collapse; font-size: 12px; }
-      th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
-      th { background: #f1f5f9; font-weight: bold; }
-      @media print { button { display: none; } }
-    </style>
-  </head>
-  <body>
-    <h1>Msb-Academi — Katılım ve Belge Çizelgesi</h1>
-    <p>Düzenlenme Tarihi: ${escapeHtml(todayISO())} • Toplam Kayıt: ${latestTrackingRows.length}</p>
-    <table>
-      <thead>
+  box.innerHTML = `
+    <table class="w-full text-left border-collapse border border-slate-200 rounded-xl overflow-hidden">
+      <thead class="bg-slate-100 text-slate-700 font-bold">
         <tr>
-          <th>#</th>
-          <th>Sicil / T.C. No</th>
-          <th>Ad Soyad / Unvan</th>
-          <th>Eğitim</th>
-          <th style="text-align:center;">Ders</th>
-          <th style="text-align:center;">Durum</th>
-          <th>Belge No</th>
+          <th class="p-2.5 border-b border-slate-200">#</th>
+          <th class="p-2.5 border-b border-slate-200">Kimlik (T.C. / Sicil)</th>
+          <th class="p-2.5 border-b border-slate-200">Ad Soyad</th>
+          <th class="p-2.5 border-b border-slate-200">Eğitim & Erişim Türü</th>
+          <th class="p-2.5 border-b border-slate-200">Ders İlerlemesi</th>
+          <th class="p-2.5 border-b border-slate-200">Katılım Durumu</th>
+          <th class="p-2.5 border-b border-slate-200">Sınav / Belge</th>
         </tr>
       </thead>
-      <tbody>${rowsHtml}</tbody>
+      <tbody class="divide-y divide-slate-100 bg-white">
+        ${visibleRows.map((r, i) => {
+          const audBadgeClass = r.audience_type === 'corporate'
+            ? 'bg-blue-100 text-blue-950'
+            : r.audience_type === 'civil'
+              ? 'bg-teal-100 text-teal-950'
+              : 'bg-slate-100 text-slate-700';
+          const idBadgeClass = r.id_type === 'tc'
+            ? 'bg-teal-50 text-teal-900 border-teal-200'
+            : 'bg-indigo-50 text-indigo-900 border-indigo-200';
+
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="p-2.5 font-bold text-slate-500">${i + 1}</td>
+              <td class="p-2.5 whitespace-nowrap">
+                <span class="px-2 py-0.5 rounded border ${idBadgeClass} font-mono font-bold text-[11px]">
+                  ${escapeHtml(r.id_label)}
+                </span>
+              </td>
+              <td class="p-2.5 font-semibold text-slate-900">${escapeHtml(r.full_name || '-')}</td>
+              <td class="p-2.5">
+                <div class="font-bold text-slate-900">${escapeHtml(r.course_title)}</div>
+                <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-full ${audBadgeClass} text-[10px] font-bold">
+                    ${escapeHtml(r.audience_label)}
+                  </span>
+                  ${r.mismatch_note
+                    ? `<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-800 text-[10px] font-bold">${escapeHtml(r.mismatch_note)}</span>`
+                    : ''
+                  }
+                </div>
+              </td>
+              <td class="p-2.5 font-bold text-slate-800">${r.done_count} / ${r.total_lessons || '?'} Ders</td>
+              <td class="p-2.5">
+                <span class="px-2.5 py-1 rounded-full ${r.status_info.badgeClass} font-bold text-[11px]">
+                  ${escapeHtml(r.status_info.label)}
+                </span>
+              </td>
+              <td class="p-2.5 text-slate-700">
+                <div>Puan: <strong>${r.quiz_score !== null && r.quiz_score !== undefined ? r.quiz_score : '-'}</strong></div>
+                <div class="text-[11px] font-mono text-slate-500">${escapeHtml(r.cert_no)}</div>
+              </td>
+            </tr>
+          `;
+        }).join('')}
+      </tbody>
     </table>
-    <script>window.onload = () => { window.print(); };<\/script>
-  </body>
-  </html>`);
-  printWin.document.close();
+  `;
 }
+
+function exportTrackingPdf() {
+  const filtered = getFilteredTrackingRows();
+  if (!filtered.length) {
+    return showToast('Seçili filtreye uygun PDF çizelgesi oluşturacak kayıt bulunamadı.', true);
+  }
+
+  const courseFilterVal = document.getElementById('adm-track-course-filter')?.value || 'ALL';
+  const statusFilterLabel = document.getElementById('adm-track-status-filter')?.selectedOptions?.[0]?.text || 'Tümü';
+  const batchFilterVal = document.getElementById('adm-track-batch-filter')?.value || 'ALL';
+
+  const courseTitleLabel = courseFilterVal === 'ALL'
+    ? 'Tüm Eğitimler'
+    : (courses.find(c => c.id === courseFilterVal)?.title || 'Seçili Eğitim');
+
+  const groups = [];
+  if (batchFilterVal === 'ALL') {
+    for (let i = 0; i < filtered.length; i += 20) {
+      groups.push({
+        groupIndex: Math.floor(i / 20) + 1,
+        startNum: i + 1,
+        endNum: Math.min(i + 20, filtered.length),
+        rows: filtered.slice(i, i + 20)
+      });
+    }
+  } else {
+    const idx = Number(batchFilterVal);
+    const slice = filtered.slice(idx * 20, (idx + 1) * 20);
+    groups.push({
+      groupIndex: idx + 1,
+      startNum: idx * 20 + 1,
+      endNum: idx * 20 + slice.length,
+      rows: slice
+    });
+  }
+
+  const printWin = window.open('', '_blank', 'width=1050,height=780');
+  if (!printWin) {
+    return showToast('Tarayıcı açılır pencereyi engelledi. Lütfen izin verin.', true);
+  }
+
+  const pagesHtml = groups.map((g, pageIdx) => `
+    <div class="sheet ${pageIdx < groups.length - 1 ? 'page-break' : ''}">
+      <div class="header">
+        <div>
+          <h1>Ms-Academia Katılım ve Belge Takip Çizelgesi</h1>
+          <div class="meta">
+            <strong>Eğitim:</strong> ${escapeHtml(courseTitleLabel)} &nbsp;|&nbsp;
+            <strong>Durum:</strong> ${escapeHtml(statusFilterLabel)} &nbsp;|&nbsp;
+            <strong>Grup:</strong> ${g.groupIndex}. Grup (${g.startNum} - ${g.endNum}. Kişi)
+          </div>
+        </div>
+        <div class="right-meta">
+          <div><strong>Tarih:</strong> ${new Date().toLocaleDateString('tr-TR')}</div>
+          <div><strong>Gruptaki Kişi:</strong> ${g.rows.length} / 20</div>
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th style="width:42px;">Sıra</th>
+            <th style="width:155px;">Kimlik (T.C. / Sicil)</th>
+            <th>Ad Soyad</th>
+            <th>Eğitim</th>
+            <th style="width:155px;">Erişim Türü</th>
+            <th style="width:95px;">Ders</th>
+            <th style="width:145px;">Durum</th>
+            <th style="width:130px;">Belge No</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${g.rows.map((r, rIdx) => `
+            <tr>
+              <td>${g.startNum + rIdx}</td>
+              <td class="mono">${escapeHtml(r.id_label)}</td>
+              <td>${escapeHtml(r.full_name || '-')}</td>
+              <td>${escapeHtml(r.course_title)}</td>
+              <td>${escapeHtml(r.audience_label)}${r.mismatch_note ? ` (${escapeHtml(r.mismatch_note)})` : ''}</td>
+              <td>${r.done_count} / ${r.total_lessons || '?'}</td>
+              <td>${escapeHtml(r.status_info.label)}</td>
+              <td class="mono">${escapeHtml(r.cert_no)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `).join('');
+
+  printWin.document.write(`
+    <!DOCTYPE html>
+    <html lang="tr">
+    <head>
+      <meta charset="UTF-8" />
+      <title>Ms-Academia Katılım Çizelgesi</title>
+      <style>
+        body { font-family: Arial, sans-serif; color: #0f172a; margin: 0; padding: 16px; font-size: 11px; }
+        .sheet { max-width: 1020px; margin: 0 auto; }
+        .page-break { page-break-after: always; }
+        .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 12px; }
+        h1 { margin: 0 0 4px 0; font-size: 16px; }
+        .meta { font-size: 11px; color: #334155; }
+        .right-meta { text-align: right; font-size: 11px; color: #334155; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+        th { background: #f1f5f9; font-weight: 700; }
+        .mono { font-family: Consolas, monospace; font-size: 10.5px; }
+        @media print {
+          body { padding: 0; }
+          @page { size: A4 landscape; margin: 10mm; }
+        }
+      </style>
+    </head>
+    <body>
+      ${pagesHtml}
+      <script>
+        window.onload = function () {
+          setTimeout(function () { window.print(); }, 250);
+        };
+      <\/script>
+    </body>
+    </html>
+  `);
+  printWin.document.close();
+    }
