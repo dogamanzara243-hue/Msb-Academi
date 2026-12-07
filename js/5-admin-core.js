@@ -97,13 +97,15 @@ function renderAdminApprovalBox() {
   if (!mount) return;
 
   mount.innerHTML = `
-    <form onsubmit="quickApproveIdentity(event)" class="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs sm:text-sm">
+    <form onsubmit="quickApproveIdentity(event)" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs sm:text-sm">
       <input id="app-sicil" type="text" required placeholder="T.C. No (11 hane) veya Sicil No *"
         class="px-3.5 py-2.5 rounded-xl border border-slate-300 uppercase" />
       <input id="app-fullname" type="text" required placeholder="Ad Soyad *"
         class="px-3.5 py-2.5 rounded-xl border border-slate-300" />
-      <input id="app-rank" type="text" placeholder="Rütbe / Unvan / Sivil"
+      <input id="app-rank" type="text" placeholder="Rütbe / Unvan"
         class="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+      <input id="app-email" type="email" required placeholder="E-posta *" class="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+      <input id="app-password" type="password" required minlength="8" placeholder="İlk parola (en az 8 karakter) *" class="px-3.5 py-2.5 rounded-xl border border-slate-300" />
       <button type="submit" class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold">
         T.C. / Sicil Ekle ve Onayla
       </button>
@@ -111,44 +113,41 @@ function renderAdminApprovalBox() {
   `;
 }
 
-async function addOrApproveIdentityRecord({ sicilNo, fullName, rank = '', userType = '', email = '', phone = '', bio = '' }) {
-  const cleanSicil = normalizeSicil(sicilNo);
+async function addOrApproveIdentityRecord({ sicilNo, fullName, rank = '', userType = '', email = '', password = '', phone = '' }) {
+  const identity = normalizeSicil(sicilNo);
   const cleanName = String(fullName || '').trim();
-  if (!cleanSicil || !cleanName) {
-    return { ok: false, message: 'T.C./Sicil ve Ad Soyad gereklidir.' };
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!identity || !cleanName || !cleanEmail || !password) {
+    return { ok: false, message: 'Kimlik, ad soyad, e-posta ve ilk parola zorunludur.' };
   }
-
-  const digits = cleanSicil.replace(/\D/g, '');
-  if (digits.length === 11 && !isValidTcKimlik(digits)) {
-    return { ok: false, message: `Geçersiz 11 haneli T.C. No: ${cleanSicil}` };
+  const digits = identity.replace(/\D/g, '');
+  const identityType = digits.length === 11 ? 'tc' : 'sicil';
+  if (identityType === 'tc' && !isValidTcKimlik(digits)) {
+    return { ok: false, message: 'Geçerli 11 haneli T.C. Kimlik Numarası girin.' };
   }
-
-  const inferredType = userType || (digits.length === 11 ? 'civil' : 'corporate');
-
-  if (!sb) {
-    return { ok: false, message: 'Supabase bağlantısı kurulu değil.' };
+  if (identityType === 'sicil' && !/^[A-Z0-9._/-]{3,32}$/.test(identity)) {
+    return { ok: false, message: 'Sicil numarası biçimi geçersiz.' };
   }
+  if (String(password).length < 8) return { ok: false, message: 'İlk parola en az 8 karakter olmalıdır.' };
+  if (!sb) return { ok: false, message: 'Supabase bağlantısı kurulu değil.' };
 
-  const payload = {
-    sicil_no: cleanSicil,
-    full_name: cleanName,
-    rank: String(rank || '').trim(),
-    user_type: inferredType,
-    email: String(email || '').trim(),
-    phone: String(phone || '').trim(),
-    bio: String(bio || '').trim(),
-    is_active: true
-  };
-
-  const { error } = await sb
-    .from('allowed_students')
-    .upsert(payload, { onConflict: 'sicil_no' });
-
-  if (error) {
-    return { ok: false, message: error.message };
+  const { data, error } = await sb.functions.invoke('provision-user', {
+    body: {
+      identity_type: identityType,
+      user_type: userType || (identityType === 'tc' ? 'civil' : 'corporate'),
+      identity: identity,
+      full_name: cleanName,
+      email: cleanEmail,
+      password: password,
+      rank: String(rank || '').trim(),
+      phone: String(phone || '').trim()
+    }
+  });
+  if (error) return { ok: false, message: error.message || 'Kullanıcı oluşturulamadı.' };
+  if (!data || data.ok === false || data.success === false) {
+    return { ok: false, message: data?.message || 'Kullanıcı oluşturulamadı.' };
   }
-
-  return { ok: true, sicilNo: cleanSicil };
+  return { ok: true, sicilNo: identity };
 }
 
 async function quickApproveIdentity(e) {
@@ -156,17 +155,16 @@ async function quickApproveIdentity(e) {
   const sicilNo = document.getElementById('app-sicil')?.value || '';
   const fullName = document.getElementById('app-fullname')?.value || '';
   const rank = document.getElementById('app-rank')?.value || '';
-
-  const res = await addOrApproveIdentityRecord({ sicilNo, fullName, rank });
-  if (!res.ok) {
-    showToast(res.message, true);
-    return;
-  }
-
+  const email = document.getElementById('app-email')?.value || '';
+  const password = document.getElementById('app-password')?.value || '';
+  const res = await addOrApproveIdentityRecord({ sicilNo, fullName, rank, email, password });
+  if (!res.ok) return showToast(res.message, true);
   document.getElementById('app-sicil').value = '';
   document.getElementById('app-fullname').value = '';
   document.getElementById('app-rank').value = '';
-  showToast(`${res.sicilNo} onaylanarak izin listesine eklendi.`);
+  document.getElementById('app-email').value = '';
+  document.getElementById('app-password').value = '';
+  showToast('Kullanıcı hesabı oluşturuldu ve giriş izni tanımlandı.');
   await loadAdminAllowlist();
 }
 
@@ -247,13 +245,15 @@ function renderAdminAllowlistBox() {
 
   mount.innerHTML = `
     <div class="space-y-4">
-      <form onsubmit="addSingleAllowedStudent(event)" class="grid grid-cols-1 md:grid-cols-4 gap-2.5 text-xs sm:text-sm">
+      <form onsubmit="addSingleAllowedStudent(event)" class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs sm:text-sm">
         <input id="allow-sicil" type="text" required placeholder="Sicil / T.C. No *"
           class="px-3.5 py-2.5 rounded-xl border border-slate-300 uppercase" />
         <input id="allow-fullname" type="text" required placeholder="Ad Soyad *"
           class="px-3.5 py-2.5 rounded-xl border border-slate-300" />
         <input id="allow-rank" type="text" placeholder="Rütbe / Unvan"
           class="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+        <input id="allow-email" type="email" required placeholder="E-posta *" class="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+        <input id="allow-password" type="password" required minlength="8" placeholder="İlk parola *" class="px-3.5 py-2.5 rounded-xl border border-slate-300" />
         <button type="submit" class="px-4 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold">
           Tekli Ekle
         </button>
@@ -261,10 +261,10 @@ function renderAdminAllowlistBox() {
 
       <div class="space-y-2 pt-2 border-t border-slate-100">
         <label class="block text-xs font-bold text-slate-700">
-          Toplu Ekleme (100+ Kişi — Her satıra 1 kişi: SİCİL_VEYA_TC - AD SOYAD - RÜTBE)
+          Toplu Ekleme (Her satır: KİMLİK - AD SOYAD - RÜTBE - E-POSTA - İLK PAROLA)
         </label>
         <textarea id="bulk-allowlist-text" rows="5"
-          placeholder="123456 - Ahmet Yılmaz - Uzman&#10;10000000146 - Ayşe Demir - Sivil"
+          placeholder="123456 - Ahmet Yılmaz - Uzman - ahmet@example.com - IlkParola123&#10;10000000146 - Ayşe Demir - Sivil - ayse@example.com - IlkParola456"
           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm"></textarea>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <button type="button" onclick="bulkAddAllowedStudents()"
@@ -290,8 +290,10 @@ async function addSingleAllowedStudent(e) {
   const sicilNo = document.getElementById('allow-sicil')?.value || '';
   const fullName = document.getElementById('allow-fullname')?.value || '';
   const rank = document.getElementById('allow-rank')?.value || '';
+  const email = document.getElementById('allow-email')?.value || '';
+  const password = document.getElementById('allow-password')?.value || '';
 
-  const res = await addOrApproveIdentityRecord({ sicilNo, fullName, rank });
+  const res = await addOrApproveIdentityRecord({ sicilNo, fullName, rank, email, password });
   if (!res.ok) {
     showToast(res.message, true);
     return;
@@ -300,7 +302,9 @@ async function addSingleAllowedStudent(e) {
   document.getElementById('allow-sicil').value = '';
   document.getElementById('allow-fullname').value = '';
   document.getElementById('allow-rank').value = '';
-  showToast('İzinli kaydı eklendi.');
+  document.getElementById('allow-email').value = '';
+  document.getElementById('allow-password').value = '';
+  showToast('Kullanıcı hesabı oluşturuldu ve giriş izni tanımlandı.');
   await loadAdminAllowlist();
 }
 
@@ -319,9 +323,11 @@ async function bulkAddAllowedStudents() {
     const parts = line.split(/\s*(?:-|\||;|,|\t)\s*/).filter(Boolean);
     const sicilNo = parts[0] || '';
     const fullName = parts[1] || '';
-    const rank = parts.slice(2).join(' ') || '';
+    const rank = parts[2] || '';
+    const email = parts[3] || '';
+    const password = parts[4] || '';
 
-    const res = await addOrApproveIdentityRecord({ sicilNo, fullName, rank });
+    const res = await addOrApproveIdentityRecord({ sicilNo, fullName, rank, email, password });
     if (res.ok) added += 1;
     else failed += 1;
   }
@@ -336,7 +342,7 @@ async function loadAdminAllowlist() {
 
   const { data, error } = await sb
     .from('allowed_students')
-    .select('*')
+    .select('id,identity_type,identity_last4,user_type,full_name,rank,created_at,is_active')
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -365,7 +371,7 @@ async function loadAdminAllowlist() {
       <tbody class="divide-y divide-slate-200 bg-white">
         ${rows.map(r => `
           <tr>
-            <td class="p-2.5 font-bold">${escapeHtml(r.sicil_no)}</td>
+            <td class="p-2.5 font-bold">${escapeHtml((r.identity_type === 'tc' ? 'T.C.' : 'Sicil') + ' •••• ' + (r.identity_last4 || ''))}</td>
             <td class="p-2.5">${escapeHtml(r.full_name)}</td>
             <td class="p-2.5">${escapeHtml(r.rank || '-')}</td>
             <td class="p-2.5">${r.user_type === 'civil' ? 'Sivil' : 'Kurumsal'}</td>
