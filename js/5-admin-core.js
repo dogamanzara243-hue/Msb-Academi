@@ -2,14 +2,28 @@
 // MSB-ACADEMI | 5. YÖNETİCİ ÇEKİRDEK İŞLEMLERİ
 // =========================================================
 
-const ADMIN_PASSCODE = 'msb2026';
 let selectedManageCourseId = '';
 
-function unlockAdminPanel(e) {
+async function unlockAdminPanel(e) {
   if (e) e.preventDefault();
-  const pw = (document.getElementById('adm-password')?.value || '').trim();
-  if (pw !== ADMIN_PASSCODE) {
-    showToast('Yönetici şifresi hatalı.', true);
+  if (!sb) {
+    showToast('Veritabanı bağlantısı kurulamadı.', true);
+    return;
+  }
+  const { data: authData, error: authError } = await sb.auth.getUser();
+  const user = authData?.user;
+  if (authError || !user) {
+    showToast('Yönetici paneli için önce güvenli yönetici oturumu açılmalıdır.', true);
+    return;
+  }
+  const { data: role, error: roleError } = await sb
+    .from('admin_roles')
+    .select('role')
+    .eq('user_id', user.id)
+    .eq('role', 'super_admin')
+    .maybeSingle();
+  if (roleError || !role) {
+    showToast('Bu hesapta yönetici yetkisi bulunmuyor.', true);
     return;
   }
   adminUnlocked = true;
