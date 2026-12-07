@@ -433,7 +433,7 @@ function renderAdminNewCourseBox() {
       </div>
       <div>
         <label class="block text-xs font-bold text-slate-700 mb-1">Günlük Ders Limiti</label>
-        <input id="nc-daily-limit" type="number" min="1" value="5" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+        <input id="nc-daily-limit" type="number" min="1" value="2" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
       </div>
       <div>
         <label class="block text-xs font-bold text-slate-700 mb-1">Geçme Notu (%) &amp; Sınav Hakkı</label>
@@ -487,7 +487,7 @@ async function createCourseItem(e) {
     cover_image_url: (document.getElementById('nc-cover')?.value || '').trim(),
     certificate_type: (document.getElementById('nc-cert-type')?.value || 'Eğitim Sertifikası').trim(),
     cert_image_url: (document.getElementById('nc-cert-img')?.value || '').trim(),
-    daily_lesson_limit: Number(document.getElementById('nc-daily-limit')?.value || 5),
+    daily_limit: Number(document.getElementById('nc-daily-limit')?.value || 2),
     passing_score: Number(document.getElementById('nc-pass-score')?.value || 70),
     max_attempts: Number(document.getElementById('nc-max-attempts')?.value || 3),
     cert_title: (document.getElementById('nc-cert-title')?.value || '').trim(),
@@ -824,7 +824,7 @@ async function loadAdminManageDetails() {
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">Kota / Geçme Notu / Hak</label>
           <div class="grid grid-cols-3 gap-2">
-            <input id="ec-daily" type="number" min="1" value="${course.daily_lesson_limit || 5}" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white" />
+            <input id="ec-daily" type="number" min="1" value="${course.daily_limit || 2}" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white" />
             <input id="ec-pass" type="number" min="1" max="100" value="${course.passing_score || 70}" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white" />
             <input id="ec-attempts" type="number" min="1" value="${course.max_attempts || 3}" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white" />
           </div>
@@ -898,7 +898,7 @@ async function saveEditedCourseItem(e, courseId) {
     cover_image_url: (document.getElementById('ec-cover')?.value || '').trim(),
     certificate_type: (document.getElementById('ec-cert-type')?.value || 'Eğitim Sertifikası').trim(),
     cert_image_url: (document.getElementById('ec-cert-img')?.value || '').trim(),
-    daily_lesson_limit: Number(document.getElementById('ec-daily')?.value || 5),
+    daily_limit: Number(document.getElementById('ec-daily')?.value || 2),
     passing_score: Number(document.getElementById('ec-pass')?.value || 70),
     max_attempts: Number(document.getElementById('ec-attempts')?.value || 3),
     cert_body_template: (document.getElementById('ec-cert-template')?.value || '').trim(),
