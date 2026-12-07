@@ -197,55 +197,37 @@ async function loadSupportMessages() {
   }
 
   box.innerHTML = rows.map(msg => {
-    const isApproved = msg.status === 'Onaylandı';
+    const status = msg.status || 'Bekliyor';
+    const statusLabels = {
+      Bekliyor: 'Bekliyor',
+      Inceleniyor: 'İnceleniyor',
+      Onaylandi: 'Onaylandı',
+      Reddedildi: 'Reddedildi',
+      Cevaplandi: 'Cevaplandı'
+    };
     return `
       <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50 space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="font-extrabold text-slate-900">
-            ${escapeHtml(msg.full_name)} (${escapeHtml(msg.sicil_no)})
-            ${msg.rank ? `<span class="text-slate-600 font-semibold">• ${escapeHtml(msg.rank)}</span>` : ''}
-          </div>
+          <div class="font-extrabold text-slate-900">${escapeHtml(msg.full_name || 'İsimsiz başvuru')}</div>
           <div class="flex items-center gap-2 text-xs">
-            <span class="px-2.5 py-0.5 rounded-full font-bold bg-blue-100 text-blue-900">${escapeHtml(msg.request_type || 'Başvuru')}</span>
-            <span class="px-2.5 py-0.5 rounded-full font-bold ${isApproved ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'}">
-              ${escapeHtml(msg.status || 'Beklemede')}
-            </span>
+            <span class="px-2.5 py-0.5 rounded-full font-bold bg-blue-100 text-blue-900">${escapeHtml(msg.topic || 'Genel')}</span>
+            <span class="px-2.5 py-0.5 rounded-full font-bold bg-amber-100 text-amber-900">${escapeHtml(statusLabels[status] || status)}</span>
           </div>
         </div>
-        <div class="text-xs text-slate-600">
-          Birim: ${escapeHtml(msg.unit || '-')} • İletişim: ${escapeHtml(msg.email || '-')} / ${escapeHtml(msg.phone || '-')} • Tarih: ${escapeHtml(formatDateTR(msg.created_at))}
-        </div>
+        <div class="text-xs text-slate-600">İletişim: ${escapeHtml(msg.email || '-')} / ${escapeHtml(msg.phone || '-')} • Tarih: ${escapeHtml(formatDateTR(msg.created_at))}</div>
         <div class="p-3 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 whitespace-pre-line">${escapeHtml(msg.message)}</div>
         <div class="flex flex-wrap justify-end gap-2">
-          <button type="button"
-            onclick="approveSupportRequestToAllowlist('${msg.id}', '${escapeJs(msg.sicil_no)}', '${escapeJs(msg.full_name)}', '${escapeJs(msg.rank || '')}', '${escapeJs(msg.email || '')}', '${escapeJs(msg.phone || '')}')"
-            class="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">
-            Onayla ve İzin Listesine Ekle
-          </button>
-          <button type="button" onclick="deleteSupportMessage('${msg.id}')"
-            class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">
-            Sil
-          </button>
+          <select aria-label="Başvuru durumu" onchange="updateSupportMessageStatus('${msg.id}', this.value)" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs">
+            <option value="Bekliyor" ${status === 'Bekliyor' ? 'selected' : ''}>Bekliyor</option>
+            <option value="Inceleniyor" ${status === 'Inceleniyor' ? 'selected' : ''}>İnceleniyor</option>
+            <option value="Onaylandi" ${status === 'Onaylandi' ? 'selected' : ''}>Onaylandı</option>
+            <option value="Reddedildi" ${status === 'Reddedildi' ? 'selected' : ''}>Reddedildi</option>
+            <option value="Cevaplandi" ${status === 'Cevaplandi' ? 'selected' : ''}>Cevaplandı</option>
+          </select>
+          <button type="button" onclick="deleteSupportMessage('${msg.id}')" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">Sil</button>
         </div>
-      </div>
-    `;
+      </div>`;
   }).join('');
-}
-
-async function approveSupportRequestToAllowlist(msgId, sicilNo, fullName, rank, email, phone) {
-  const res = await addOrApproveIdentityRecord({ sicilNo, fullName, rank, email, phone });
-  if (!res.ok) {
-    showToast(res.message, true);
-    return;
-  }
-
-  if (sb && msgId) {
-    await sb.from('support_messages').update({ status: 'Onaylandı' }).eq('id', msgId);
-  }
-
-  showToast(`${res.sicilNo} onaylandı ve izin listesine eklendi.`);
-  await loadSupportMessages();
-  if (typeof loadAdminAllowlist === 'function') await loadAdminAllowlist();
 }
 
 async function deleteSupportMessage(id) {
