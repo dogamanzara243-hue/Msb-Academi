@@ -1092,10 +1092,11 @@ async function createFeaturedItem(e) {
     image_url: (document.getElementById('ft-image')?.value || '').trim(),
     target_url: (document.getElementById('ft-url')?.value || '').trim(),
     description: (document.getElementById('ft-desc')?.value || '').trim(),
-    sort_order: (featuredItems.length || 0) + 1
+    sort_order: (featuredItems.length || 0) + 1,
+    is_active: true
   };
 
-  const { error } = await sb.from('featured_items').insert([payload]);
+  const { error } = await sb.from('highlights').insert([payload]);
   if (error) {
     showToast('Öne çıkan içerik eklenemedi: ' + error.message, true);
     return;
@@ -1109,7 +1110,7 @@ async function createFeaturedItem(e) {
 
 async function deleteFeaturedItem(id) {
   if (!sb || !id) return;
-  const { error } = await sb.from('featured_items').delete().eq('id', id);
+  const { error } = await sb.from('highlights').delete().eq('id', id);
   if (error) {
     showToast('Öne çıkan içerik silinemedi: ' + error.message, true);
     return;
