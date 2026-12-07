@@ -231,7 +231,7 @@ async function submitQuiz(e) {
 }
 
 async function openCourseCertificate(courseId) {
-  if (!student || !student.sicil_no) {
+  if (!student?.id) {
     showToast('Belgeyi görüntülemek için önce Kullanıcı Girişi yapmalısınız.', true);
     openStudentModal();
     return;
@@ -378,7 +378,7 @@ async function loadMyCertificates() {
   const box = document.getElementById('my-certs-list');
   if (!box) return;
 
-  if (!student || !student.sicil_no) {
+  if (!student?.id) {
     box.innerHTML = '<div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900">Belgelerinizi görmek için önce Kullanıcı Girişi yapmalısınız.</div>';
     return;
   }
@@ -391,7 +391,7 @@ async function loadMyCertificates() {
   const { data, error } = await sb
     .from('certificates')
     .select('*')
-    .eq('sicil_no', student.sicil_no)
+    .eq('user_id', student.id)
     .order('issued_at', { ascending: false });
 
   if (error) {
@@ -418,7 +418,7 @@ async function loadMyCertificates() {
             ${validBadge}
           </div>
           <div class="text-xs text-slate-600">
-            Belge No: <strong>${escapeHtml(cert.cert_no)}</strong> • ${escapeHtml(formatIdentityLabel(cert.sicil_no))} • ${escapeHtml(formatAudienceLabel(cObj))} • Tarih: ${escapeHtml(formatDateTR(cert.issued_at))}
+            Belge No: <strong>${escapeHtml(cert.cert_no)}</strong> • ${escapeHtml(formatIdentityLabel(cert))} • ${escapeHtml(formatAudienceLabel(cObj))} • Tarih: ${escapeHtml(formatDateTR(cert.issued_at))}
           </div>
         </div>
         <button type="button" onclick="openCourseCertificate('${cert.course_id}')"
