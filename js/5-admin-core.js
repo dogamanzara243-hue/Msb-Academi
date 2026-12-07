@@ -644,13 +644,21 @@ async function createQuizQuestionItem(e) {
     option_a: (document.getElementById('nq-a')?.value || '').trim(),
     option_b: (document.getElementById('nq-b')?.value || '').trim(),
     option_c: (document.getElementById('nq-c')?.value || '').trim(),
-    option_d: (document.getElementById('nq-d')?.value || '').trim(),
-    correct_option: document.getElementById('nq-correct')?.value || 'A'
+    option_d: (document.getElementById('nq-d')?.value || '').trim()
   };
 
-  const { error } = await sb.from('quiz_questions').insert([payload]);
-  if (error) {
-    showToast('Soru eklenemedi: ' + error.message, true);
+  const { data: question, error } = await sb.from('quiz_questions').insert(payload).select('id').single();
+  if (error || !question) {
+    showToast('Soru eklenemedi: ' + (error?.message || 'Kayıt oluşturulamadı.'), true);
+    return;
+  }
+  const keyResult = await sb.from('quiz_answer_keys').insert({
+    question_id: question.id,
+    correct_option: document.getElementById('nq-correct')?.value || 'A'
+  });
+  if (keyResult.error) {
+    await sb.from('quiz_questions').delete().eq('id', question.id);
+    showToast('Cevap anahtarı kaydedilemedi: ' + keyResult.error.message, true);
     return;
   }
 
@@ -847,9 +855,10 @@ async function loadAdminManageDetails() {
 
   if (!sb) return;
 
-  const [{ data: lessons }, { data: questions }] = await Promise.all([
+  const [{ data: lessons }, { data: questions }, { data: answerKeys }] = await Promise.all([
     sb.from('lessons').select('*').eq('course_id', course.id).order('order_no', { ascending: true }),
-    sb.from('quiz_questions').select('*').eq('course_id', course.id).order('created_at', { ascending: true })
+    sb.from('quiz_questions').select('id,course_id,question_text,option_a,option_b,option_c,option_d').eq('course_id', course.id).order('created_at', { ascending: true }),
+    sb.from('quiz_answer_keys').select('question_id,correct_option')
   ]);
 
   if (lessonsBox) {
@@ -866,9 +875,10 @@ async function loadAdminManageDetails() {
 
   if (questionsBox) {
     const qRows = questions || [];
+    const answerMap = Object.fromEntries((answerKeys || []).map(k => [k.question_id, k.correct_option]));
     questionsBox.innerHTML = qRows.length ? qRows.map((q, idx) => `
       <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-        <div class="truncate"><strong>S${idx + 1}:</strong> ${escapeHtml(q.question_text)} <span class="font-bold text-emerald-800">(${escapeHtml(q.correct_option)})</span></div>
+        <div class="truncate"><strong>S${idx + 1}:</strong> ${escapeHtml(q.question_text)} <span class="font-bold text-emerald-800">(${escapeHtml(answerMap[q.id] || '—')})</span></div>
         <button type="button" onclick="deleteQuizQuestionItem('${q.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold shrink-0">
           Sil
         </button>
