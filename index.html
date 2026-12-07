@@ -8,7 +8,7 @@
   <meta name="keywords" content="Msb-Academi, çevrimiçi eğitim, sertifika doğrulama, katılım belgesi, değerlendirme sınavı, QR sertifika, eğitim portalı" />
   <meta name="author" content="Msb-Academi" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
-  <link rel="canonical" href="https://dogamanzara243-hue.github.io/Ms-school/" />
+  <link rel="canonical" href="https://dogamanzara243-hue.github.io/Msb-Academi/" />
 
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M32 14L8 25l24 11 20-9.1V40h4V25L32 14zm-14 17.4V42c0 5.5 6.3 10 14 10s14-4.5 14-10V31.4L32 38l-14-6.6z' fill='%23fbbf24'/%3E%3C/svg%3E" />
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M32 14L8 25l24 11 20-9.1V40h4V25L32 14zm-14 17.4V42c0 5.5 6.3 10 14 10s14-4.5 14-10V31.4L32 38l-14-6.6z' fill='%23fbbf24'/%3E%3C/svg%3E" />
@@ -17,7 +17,7 @@
   <meta property="og:locale" content="tr_TR" />
   <meta property="og:title" content="Msb-Academi | Çevrimiçi Eğitim, Değerlendirme Sınavı ve QR Sertifika Portalı" />
   <meta property="og:description" content="Ders modüllerini tamamlayın, değerlendirme sınavını geçin ve QR kod ile doğrulanabilir belgenizi oluşturun." />
-  <meta property="og:url" content="https://dogamanzara243-hue.github.io/Ms-school/" />
+  <meta property="og:url" content="https://dogamanzara243-hue.github.io/Msb-Academi/" />
   <meta property="og:site_name" content="Msb-Academi" />
 
   <meta name="twitter:card" content="summary" />
@@ -30,7 +30,7 @@
     "@type": "EducationalOrganization",
     "name": "Msb-Academi",
     "alternateName": "Msb-Academi Eğitim ve Belgelendirme Portalı",
-    "url": "https://dogamanzara243-hue.github.io/Ms-school/",
+    "url": "https://dogamanzara243-hue.github.io/Msb-Academi/",
     "description": "Çevrimiçi eğitim, değerlendirme sınavları, katılım belgesi ve sertifikasyon platformu"
   }
   </script>
@@ -740,30 +740,25 @@
         <h3 class="font-extrabold text-lg text-slate-900">Kullanıcı Girişi</h3>
         <button type="button" onclick="closeStudentLoginModal(); closeStudentModal();" class="text-slate-400 hover:text-slate-700 text-lg">&times;</button>
       </div>
-      <form onsubmit="submitStudentLogin(event); saveStudentProfile(event);" class="space-y-3">
+      <form onsubmit="saveStudentLogin(event)" class="space-y-3">
         <div>
-          <label for="login-type-select" class="block text-xs font-bold text-slate-700 mb-1">Giriş Türü</label>
+          <label for="login-type-select" class="block text-xs font-bold text-slate-700 mb-1">Kullanıcı Türü</label>
           <select id="login-type-select" onchange="onLoginModeChange()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
-            <option value="auto">Otomatik Algıla (T.C. / Sicil)</option>
-            <option value="civil">Sivil Katılımcı (11 Haneli T.C. Kimlik No)</option>
+            <option value="civil">Sivil Katılımcı (T.C. Kimlik No)</option>
             <option value="corporate">Kurumsal Kullanıcı (Sicil No)</option>
           </select>
         </div>
         <div>
-          <label for="login-sicil-input" class="block text-xs font-bold text-slate-700 mb-1">T.C. Kimlik No / Sicil No *</label>
-          <input type="text" id="login-sicil-input" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm uppercase" />
+          <label for="login-sicil-input" class="block text-xs font-bold text-slate-700 mb-1">T.C. Kimlik Numarası *</label>
+          <input type="text" id="login-sicil-input" required autocomplete="username" inputmode="numeric" maxlength="11" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm uppercase" />
         </div>
         <div>
-          <label for="login-name-input" class="block text-xs font-bold text-slate-700 mb-1">Ad Soyad *</label>
-          <input type="text" id="login-name-input" required placeholder="Adınız Soyadınız" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+          <label for="login-password-input" class="block text-xs font-bold text-slate-700 mb-1">Parola *</label>
+          <input type="password" id="login-password-input" required minlength="8" autocomplete="current-password" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
         </div>
-        <div id="login-rank-wrap">
-          <label for="login-rank-input" class="block text-xs font-bold text-slate-700 mb-1">Unvan / Birim (Kurumsal)</label>
-          <input type="text" id="login-rank-input" placeholder="Örn: Uzman / Eğitim Birimi" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
-        </div>
-        <p id="login-mode-hint" class="text-[11px] text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-200"></p>
+        <p id="login-mode-hint" class="text-[11px] text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-200">Kimlik numaranız ve parolanız güvenli giriş servisi üzerinden doğrulanır.</p>
         <div class="flex justify-end gap-2 pt-2">
-          <button type="button" onclick="closeStudentLoginModal(); closeStudentModal();" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-800 text-xs font-bold">İptal</button>
+          <button type="button" onclick="closeStudentLoginModal()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-800 text-xs font-bold">İptal</button>
           <button type="submit" class="px-5 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold">Giriş Yap</button>
         </div>
       </form>
@@ -881,12 +876,12 @@
   </div>
 
   <!-- MODÜLER UYGULAMA DOSYALARI -->
-  <script defer src="js/1-config.js?v=1.2.0"></script>
-  <script defer src="js/2-auth-profile.js?v=1.2.0"></script>
+  <script defer src="js/1-config.js?v=2.0.0"></script>
+  <script defer src="js/2-auth-profile.js?v=2.0.0"></script>
   <script defer src="js/3-catalog-classroom.js?v=1.2.0"></script>
   <script defer src="js/4-quiz-certificate.js?v=1.2.0"></script>
   <script defer src="js/5-admin-core.js?v=1.2.0"></script>
   <script defer src="js/6-admin-reports.js?v=1.2.0"></script>
-  <script defer src="js/7-app.js?v=1.2.0"></script>
+  <script defer src="js/7-app.js?v=2.0.0"></script>
 </body>
             </html>
