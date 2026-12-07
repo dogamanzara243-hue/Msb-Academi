@@ -142,6 +142,9 @@ async function initApp() {
   initSupabaseClient();
   loadYouTubeIframeSdk();
 
+  if (typeof restoreAuthSession === 'function') {
+    await restoreAuthSession();
+  }
   if (typeof renderStudentSessionUI === 'function') {
     renderStudentSessionUI();
   }
