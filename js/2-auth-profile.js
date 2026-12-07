@@ -58,9 +58,9 @@ function buildStudentFromProfile(profile, user, identityType) {
     sicil_no: (isCivil ? 'T.C. •••••••' : 'Sicil •••••••') + (last4 ? last4 : ''),
     full_name: profile?.full_name || user.user_metadata?.full_name || '',
     rank: profile?.rank || user.user_metadata?.rank || '',
-    email: profile?.email || user.email || '',
-    phone: profile?.phone || user.user_metadata?.phone || '',
-    bio: profile?.bio || user.user_metadata?.bio || '',
+    email: user.email || profile?.email || '',
+    phone: user.user_metadata?.phone || profile?.phone || '',
+    bio: user.user_metadata?.bio || profile?.bio || '',
     is_active: profile?.is_active !== false
   };
 }
@@ -240,13 +240,16 @@ async function updateProfileDetails(e) {
   const email = (document.getElementById('prf-email')?.value || '').trim();
   const phone = (document.getElementById('prf-phone')?.value || '').trim();
   const bio = (document.getElementById('prf-bio')?.value || '').trim();
-  const { error } = await sb.auth.updateUser({
-    data: { phone: phone, bio: bio }
-  });
+  const updates = { data: { phone: phone, bio: bio } };
+  const emailChanged = Boolean(email && email !== student.email);
+  if (emailChanged) updates.email = email;
+  const { error } = await sb.auth.updateUser(updates);
   if (error) return showToast('Profil güncellenemedi: ' + error.message, true);
-  student = { ...student, email: email || student.email, phone: phone, bio: bio };
+  student = { ...student, phone: phone, bio: bio };
   renderStudentSessionUI();
-  showToast('İletişim bilgileriniz güncellendi.');
+  showToast(emailChanged
+    ? 'İletişim bilgileriniz kaydedildi. E-posta değişikliği için doğrulama bağlantısını kontrol edin.'
+    : 'İletişim bilgileriniz güncellendi.');
 }
 
 async function logoutStudent() {
