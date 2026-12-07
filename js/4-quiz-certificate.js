@@ -5,10 +5,10 @@
 let activeQuizCourse = null;
 let activeQuizQuestions = [];
 
-function formatIdentityLabel(rawId) {
-  const clean = normalizeSicil(rawId || '');
-  if (!clean) return '-';
-  return /^\d{11}$/.test(clean) ? `T.C. No: ${clean}` : `Sicil No: ${clean}`;
+function formatIdentityLabel(record) {
+  const type = record?.identity_type || 'sicil';
+  const last4 = String(record?.identity_last4 || '').slice(-4);
+  return (type === 'tc' ? 'T.C. No' : 'Sicil No') + (last4 ? ': •••• ' + last4 : '');
 }
 
 function formatAudienceLabel(courseObj) {
@@ -39,7 +39,7 @@ function closeQuizModal() {
 }
 
 async function openQuizModal(courseId) {
-  if (!student || !student.sicil_no) {
+  if (!student?.id) {
     showToast('Sınava girmek için önce Kullanıcı Girişi yapmalısınız.', true);
     openStudentModal();
     return;
@@ -57,29 +57,27 @@ async function openQuizModal(courseId) {
     return;
   }
 
-  let progress = currentProgress;
-  if (sb) {
-    const { data } = await sb
-      .from('user_progress')
-      .select('*')
-      .eq('sicil_no', student.sicil_no)
-      .eq('course_id', course.id)
-      .maybeSingle();
-    progress = data || progress;
-  }
-
-  let lessons = currentLessons;
-  if (sb && (!lessons || !lessons.length || currentCourse?.id !== course.id)) {
-    const { data } = await sb
-      .from('lessons')
-      .select('*')
-      .eq('course_id', course.id)
-      .order('order_no', { ascending: true });
-    lessons = data || [];
-  }
-
-  const completedIds = Array.isArray(progress?.completed_lessons) ? progress.completed_lessons : [];
-  if (!lessons.length || completedIds.length < lessons.length) {
+  const { data: lessons, error: lessonError } = await sb
+    .from('lessons').select('id').eq('course_id', course.id).eq('is_published', true);
+  if (lessonError) return showToast('Ders durumu kontrol edilemedi.', true);
+  const { data: completions, error: completionError } = await sb
+    .from('lesson_completions').select('lesson_id')
+    .eq('user_id', student.id).eq('course_id', course.id);
+  if (completionError) return showToast('Ders ilerlemesi okunamadı.', true);
+  const { data: attempts, error: attemptsError } = await sb
+    .from('quiz_attempts').select('attempt_no,score,passed,completed_at')
+    .eq('user_id', student.id).eq('course_id', course.id)
+    .order('completed_at', { ascending: false }).limit(1);
+  if (attemptsError) return showToast('Sınav hakkı kontrol edilemedi.', true);
+  const latestAttempt = attempts?.[0] || null;
+  const progress = {
+    completed_lessons: (completions || []).map(x => x.lesson_id),
+    attempts_used: Number(latestAttempt?.attempt_no || 0),
+    passed: Boolean(latestAttempt?.passed),
+    latest_attempt: latestAttempt
+  };
+  const completedIds = progress.completed_lessons;
+  if (!lessons?.length || completedIds.length < lessons.length) {
     showToast('Sınava girebilmek için kursun tüm derslerini tamamlamalısınız.', true);
     return;
   }
@@ -95,7 +93,7 @@ async function openQuizModal(courseId) {
   if (sb) {
     const { data, error } = await sb
       .from('quiz_questions')
-      .select('*')
+      .select('id,course_id,question_text,option_a,option_b,option_c,option_d')
       .eq('course_id', course.id)
       .order('created_at', { ascending: true });
     if (error) {
@@ -171,115 +169,64 @@ async function openQuizModal(courseId) {
 
 async function submitQuiz(e) {
   e.preventDefault();
-  if (!activeQuizCourse || !activeQuizQuestions.length || !student?.sicil_no) return;
-
-  let correctCount = 0;
-  for (const q of activeQuizQuestions) {
-    const chosen = document.querySelector(`input[name="q_${q.id}"]:checked`)?.value || '';
-    if (chosen === q.correct_option) {
-      correctCount += 1;
-    }
-  }
-
-  const score = Math.round((correctCount / activeQuizQuestions.length) * 100);
-  const passScore = Number(activeQuizCourse.passing_score || 70);
-  const passed = score >= passScore;
-  const nextAttempts = Number(currentProgress?.attempts_used || 0) + 1;
-
-  const progressPayload = {
-    sicil_no: student.sicil_no,
-    full_name: student.full_name || '',
-    rank: student.rank || '',
-    user_type: student.user_type || 'corporate',
-    email: student.email || '',
-    phone: student.phone || '',
-    bio: student.bio || '',
-    course_id: activeQuizCourse.id,
-    completed_lessons: Array.isArray(currentProgress?.completed_lessons) ? currentProgress.completed_lessons : [],
-    daily_completed: (currentProgress?.daily_completed && typeof currentProgress.daily_completed === 'object')
-      ? currentProgress.daily_completed
-      : {},
-    attempts_used: nextAttempts,
-    last_score: score,
-    passed: Boolean(currentProgress?.passed || passed),
-    completed_at: currentProgress?.completed_at || new Date().toISOString(),
-    updated_at: new Date().toISOString()
-  };
-
-  if (sb) {
-    const { data, error } = await sb
-      .from('user_progress')
-      .upsert(progressPayload, { onConflict: 'sicil_no,course_id' })
-      .select()
-      .maybeSingle();
-
-    if (error) {
-      showToast('Sınav sonucu kaydedilemedi: ' + error.message, true);
+  if (!activeQuizCourse || !activeQuizQuestions.length || !student?.id || !sb) return;
+  const answers = activeQuizQuestions.map(q => ({
+    question_id: q.id,
+    answer: document.querySelector('input[name="q_' + q.id + '"]:checked')?.value || ''
+  }));
+  if (answers.some(a => !a.answer)) return showToast('Lütfen tüm soruları yanıtlayın.', true);
+  const submitButton = document.querySelector('#quiz-submit-form button[type="submit"]');
+  if (submitButton) { submitButton.disabled = true; submitButton.textContent = 'Değerlendiriliyor…'; }
+  const finishedCourse = activeQuizCourse;
+  try {
+    const result = await sb.rpc('submit_course_quiz', {
+      p_course_id: finishedCourse.id,
+      p_answers: answers
+    });
+    if (result.error) throw result.error;
+    const data = result.data;
+    if (!data || data.ok !== true) throw new Error('Sınav değerlendirilemedi.');
+    currentProgress = Object.assign({}, currentProgress || {}, {
+      attempts_used: Number(data.attempt_no || 0),
+      passed: Boolean(data.passed),
+      latest_attempt: data
+    });
+    closeQuizModal();
+    if (!data.passed) {
+      showToast('Puanınız: %' + data.score + ' (Geçme notu: %' + data.passing_score + '). Tekrar deneyebilirsiniz.', true);
+      if (currentCourse?.id === finishedCourse.id) await selectCourse(finishedCourse.id);
       return;
     }
-    currentProgress = data || progressPayload;
-  } else {
-    currentProgress = progressPayload;
-  }
-
-  const finishedCourse = activeQuizCourse;
-  closeQuizModal();
-
-  if (!passed) {
-    showToast(`Puanınız: %${score} (Geçme notu: %${passScore}). Tekrar deneyebilirsiniz.`, true);
-    if (currentCourse?.id === finishedCourse.id && typeof selectCourse === 'function') {
-      await selectCourse(finishedCourse.id);
-    }
-    return;
-  }
-
-  let certRecord = null;
-  if (sb) {
-    const { data: existingCert } = await sb
-      .from('certificates')
-      .select('*')
-      .eq('sicil_no', student.sicil_no)
-      .eq('course_id', finishedCourse.id)
-      .maybeSingle();
-
-    if (existingCert) {
-      certRecord = existingCert;
-    } else {
+    const certResult = await sb.from('certificates').select('*')
+      .eq('user_id', student.id).eq('course_id', finishedCourse.id).maybeSingle();
+    if (certResult.error) throw certResult.error;
+    let certRecord = certResult.data;
+    if (!certRecord) {
       const certPayload = {
         cert_no: generateCertificateNo(),
-        sicil_no: student.sicil_no,
+        user_id: student.id,
+        identity_type: student.identity_type,
+        identity_last4: student.identity_last4,
         full_name: student.full_name || '',
         rank: student.rank || '',
         course_id: finishedCourse.id,
         course_title: finishedCourse.title,
         certificate_type: finishedCourse.certificate_type || 'Eğitim Sertifikası',
-        score,
+        score: data.score,
         validity_period: finishedCourse.validity_period || 'Süresiz',
         is_valid: true
       };
-
-      const { data: inserted, error: certErr } = await sb
-        .from('certificates')
-        .insert([certPayload])
-        .select()
-        .maybeSingle();
-
-      if (certErr) {
-        showToast('Belge kaydı oluşturulamadı: ' + certErr.message, true);
-        return;
-      }
-      certRecord = inserted || certPayload;
+      const inserted = await sb.from('certificates').insert(certPayload).select('*').single();
+      if (inserted.error) throw inserted.error;
+      certRecord = inserted.data;
     }
-  }
-
-  showToast(`Tebrikler! Sınavı %${score} puanla geçtiniz ve belgeniz oluşturuldu.`);
-
-  if (currentCourse?.id === finishedCourse.id && typeof selectCourse === 'function') {
-    await selectCourse(finishedCourse.id);
-  }
-
-  if (certRecord) {
+    showToast('Tebrikler! Sınavı %' + data.score + ' puanla geçtiniz ve belgeniz oluşturuldu.');
+    if (currentCourse?.id === finishedCourse.id) await selectCourse(finishedCourse.id);
     openCertificateModal(certRecord, finishedCourse);
+  } catch (err) {
+    console.error('Sınav işlemi:', err);
+    showToast('Sınav kaydedilemedi: ' + (err?.message || 'Beklenmeyen hata'), true);
+    if (submitButton) { submitButton.disabled = false; submitButton.textContent = 'Sınavı Bitir ve Değerlendir'; }
   }
 }
 
@@ -296,7 +243,7 @@ async function openCourseCertificate(courseId) {
   const { data: cert, error } = await sb
     .from('certificates')
     .select('*')
-    .eq('sicil_no', student.sicil_no)
+    .eq('user_id', student.id)
     .eq('course_id', courseId)
     .maybeSingle();
 
@@ -337,7 +284,7 @@ function openCertificateModal(cert, courseObj = null) {
 
   const cObj = courseObj || (courses || []).find(c => c.id === cert.course_id) || {};
   const fullName = formatDisplayName(cert) || cert.full_name || '';
-  const idLabel = formatIdentityLabel(cert.sicil_no);
+  const idLabel = formatIdentityLabel(cert);
   const audienceText = formatAudienceLabel(cObj);
   const issueDate = formatDateTR(cert.issued_at);
   const verifyUrl = buildVerifyUrl(cert.cert_no);
@@ -525,7 +472,7 @@ async function verifyCertificate(presetCertNo = '') {
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-800">
         <div><strong>Belge No:</strong> ${escapeHtml(data.cert_no)}</div>
         <div><strong>Katılımcı:</strong> ${escapeHtml(formatDisplayName(data))}</div>
-        <div><strong>Kimlik:</strong> ${escapeHtml(formatIdentityLabel(data.sicil_no))}</div>
+        <div><strong>Kimlik:</strong> ${escapeHtml(formatIdentityLabel(data))}</div>
         <div><strong>Eğitim:</strong> ${escapeHtml(data.course_title)}</div>
         <div><strong>Kapsam:</strong> ${escapeHtml(formatAudienceLabel(cObj))}</div>
         <div><strong>Veriliş Tarihi:</strong> ${escapeHtml(formatDateTR(data.issued_at))}</div>
