@@ -104,7 +104,7 @@ async function loadCategories() {
 
 async function loadCourses() {
   if (!sb) return;
-  const { data } = await sb.from('courses').select('*').order('created_at', { ascending: false });
+  const { data } = await sb.from('courses').select('*').eq('is_published', true).order('created_at', { ascending: false });
   courses = data || [];
   if (typeof renderCoursesGrid === 'function') renderCoursesGrid();
 }
@@ -118,7 +118,7 @@ async function loadFaqs() {
 
 async function loadFeaturedItems() {
   if (!sb) return;
-  const { data } = await sb.from('featured_items').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: false });
+  const { data } = await sb.from('highlights').select('*').eq('is_active', true).order('sort_order', { ascending: true }).order('created_at', { ascending: false });
   featuredItems = data || [];
   if (typeof renderFeaturedSection === 'function') renderFeaturedSection();
 }
