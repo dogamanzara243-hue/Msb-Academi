@@ -70,7 +70,7 @@ function mountContactTabClone() {
 
   mount.innerHTML = `
     <p class="text-xs text-slate-600 mb-3">
-      Başvuru ve sorularınız doğrudan Telegram hattına ve yönetici paneline iletilir.
+      Başvuru ve sorularınız güvenli şekilde kaydedilir ve yönetici panelindeki destek kutusuna düşer.
     </p>
     <button type="button" onclick="navigateView('home'); setTimeout(() => document.getElementById('home-contact-section')?.scrollIntoView({ behavior: 'smooth' }), 100);"
       class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">
