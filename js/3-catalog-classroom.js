@@ -210,6 +210,13 @@ async function selectCourse(courseId) {
   const dailyLimit = Number(course.daily_limit || 2);
   const limitReached = todayDone >= dailyLimit;
   const access = canAccessCourse(course);
+  if (student?.id && access.allowed && sb) {
+    const { error: enrollmentError } = await sb.from('enrollments').upsert(
+      { user_id: student.id, course_id: courseId },
+      { onConflict: 'user_id,course_id', ignoreDuplicates: true }
+    );
+    if (enrollmentError) console.error('Eğitim kaydı oluşturulamadı:', enrollmentError);
+  }
   const allLessonsDone = lessons.length > 0 && completedIds.length >= lessons.length;
 
   const container = document.getElementById('course-detail-content');
