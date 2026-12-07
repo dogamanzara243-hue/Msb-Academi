@@ -230,6 +230,15 @@ async function loadSupportMessages() {
   }).join('');
 }
 
+async function updateSupportMessageStatus(messageId, status) {
+  const allowed = ['Bekliyor', 'Inceleniyor', 'Onaylandi', 'Reddedildi', 'Cevaplandi'];
+  if (!sb || !messageId || !allowed.includes(status)) return;
+  const { error } = await sb.from('support_messages').update({ status }).eq('id', messageId);
+  if (error) return showToast('Başvuru durumu güncellenemedi: ' + error.message, true);
+  showToast('Başvuru durumu güncellendi.');
+  await loadSupportMessages();
+}
+
 async function deleteSupportMessage(id) {
   if (!sb || !id) return;
   const { error } = await sb.from('support_messages').delete().eq('id', id);
