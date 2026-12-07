@@ -275,19 +275,19 @@ async function submitContactForm(e) {
   const message = (document.getElementById('cnt-message')?.value || '').trim();
   if (!fullName || !message) return showToast('Ad Soyad ve mesaj alanları zorunludur.', true);
 
-  const payload = { full_name: fullName, topic: topic, message: message, status: 'Bekliyor' };
+  const payload = {
+    full_name: fullName,
+    email: email || null,
+    phone: phone || null,
+    topic: topic,
+    message: message,
+    status: 'Bekliyor'
+  };
   const { error } = await sb.from('support_messages').insert(payload);
   if (error) return showToast('Başvuru kaydedilemedi: ' + error.message, true);
 
-  const sent = await notifyTelegram(
-    '📩 MSB-ACADEMI YENİ BAŞVURU / SORU\n' +
-    'Konu: ' + topic + '\n' +
-    'Ad Soyad: ' + fullName + '\n' +
-    'İletişim: ' + (email || '-') + ' | ' + (phone || '-') + '\n' +
-    'Mesaj: ' + message
-  );
   document.getElementById('contact-form')?.reset();
-  showToast(sent ? 'Başvurunuz kaydedildi ve yönetime iletildi.' : 'Başvurunuz kaydedildi.');
+  showToast('Başvurunuz kaydedildi. Yönetim ekibi mesajınızı inceleyecektir.');
   if (adminUnlocked && typeof loadSupportMessages === 'function') await loadSupportMessages();
 }
 
