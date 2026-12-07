@@ -501,7 +501,8 @@ async function createCourseItem(e) {
     signer_title: (document.getElementById('nc-signer-title')?.value || '').trim(),
     cert_body_template: (document.getElementById('nc-cert-template')?.value || '').trim(),
     source_materials: (document.getElementById('nc-sources')?.value || '').trim(),
-    description: (document.getElementById('nc-desc')?.value || '').trim()
+    description: (document.getElementById('nc-desc')?.value || '').trim(),
+    is_published: true
   };
 
   const { error } = await sb.from('courses').insert([payload]);
@@ -569,7 +570,8 @@ async function createLessonItem(e) {
     order_no: Number(document.getElementById('nl-order')?.value || 1),
     title: (document.getElementById('nl-title')?.value || '').trim(),
     video_url: (document.getElementById('nl-video')?.value || '').trim(),
-    content_text: (document.getElementById('nl-content')?.value || '').trim()
+    content_text: (document.getElementById('nl-content')?.value || '').trim(),
+    is_published: true
   };
 
   const { error } = await sb.from('lessons').insert([payload]);
