@@ -261,10 +261,10 @@ function renderAdminAllowlistBox() {
 
       <div class="space-y-2 pt-2 border-t border-slate-100">
         <label class="block text-xs font-bold text-slate-700">
-          Toplu Ekleme (Her satır: KİMLİK - AD SOYAD - RÜTBE - E-POSTA - İLK PAROLA)
+          Toplu Ekleme (Her satır: KİMLİK | AD SOYAD | RÜTBE | E-POSTA | İLK PAROLA)
         </label>
         <textarea id="bulk-allowlist-text" rows="5"
-          placeholder="123456 - Ahmet Yılmaz - Uzman - ahmet@example.com - IlkParola123&#10;10000000146 - Ayşe Demir - Sivil - ayse@example.com - IlkParola456"
+          placeholder="123456 | Ahmet Yılmaz | Uzman | ahmet@example.com | IlkParola123&#10;10000000146 | Ayşe Demir | Sivil | ayse@example.com | IlkParola456"
           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm"></textarea>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <button type="button" onclick="bulkAddAllowedStudents()"
@@ -320,7 +320,7 @@ async function bulkAddAllowedStudents() {
   let failed = 0;
 
   for (const line of lines) {
-    const parts = line.split(/\s*(?:-|\||;|,|\t)\s*/).filter(Boolean);
+    const parts = line.split(/\s*(?:\||;|\t)\s*/).filter(Boolean);
     const sicilNo = parts[0] || '';
     const fullName = parts[1] || '';
     const rank = parts[2] || '';
