@@ -13,7 +13,7 @@ function canAccessCourse(course) {
   if (audience === 'all') {
     return { allowed: true, reason: '' };
   }
-  if (!student || !student.sicil_no) {
+  if (!student || !student.id) {
     return {
       allowed: false,
       reason: audience === 'civil'
@@ -136,7 +136,7 @@ function renderCoursesGrid() {
           </div>
         </div>
         <div class="px-4 pb-4 pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
-          <span class="text-slate-500 font-semibold">Kota: ${c.daily_lesson_limit || 5}/gün • Baraj: %${c.passing_score || 70}</span>
+          <span class="text-slate-500 font-semibold">Kota: ${c.daily_limit || 2}/gün • Baraj: %${c.passing_score || 70}</span>
           <button type="button" onclick="openCourseDetail('${c.id}')"
             class="px-3.5 py-2 rounded-xl ${access.allowed ? 'bg-blue-900 hover:bg-blue-800 text-white' : 'bg-slate-200 text-slate-700'} font-bold">
             ${access.allowed ? 'Eğitime Git' : 'Detay'}
@@ -170,30 +170,44 @@ async function selectCourse(courseId) {
       .from('lessons')
       .select('*')
       .eq('course_id', courseId)
+      .eq('is_published', true)
       .order('order_no', { ascending: true });
     lessons = data || [];
   }
   currentLessons = lessons;
 
-  let progress = null;
-  if (sb && student?.sicil_no) {
-    const { data } = await sb
-      .from('user_progress')
-      .select('*')
-      .eq('sicil_no', student.sicil_no)
-      .eq('course_id', courseId)
-      .maybeSingle();
-    progress = data || null;
+  let completedIds = [];
+  let todayDone = 0;
+  let latestAttempt = null;
+  if (student?.id) {
+    const todayKey = todayISO();
+    const [completionResult, usageResult, attemptResult] = await Promise.all([
+      sb.from('lesson_completions').select('lesson_id')
+        .eq('user_id', student.id).eq('course_id', courseId),
+      sb.from('daily_course_usage').select('completed_count')
+        .eq('user_id', student.id).eq('course_id', courseId).eq('usage_date', todayKey).maybeSingle(),
+      sb.from('quiz_attempts').select('score,passed,attempt_no,completed_at')
+        .eq('user_id', student.id).eq('course_id', courseId)
+        .order('completed_at', { ascending: false }).limit(1).maybeSingle()
+    ]);
+    if (completionResult.error) console.error('Ders ilerlemesi okunamadı:', completionResult.error);
+    if (usageResult.error) console.error('Günlük kota okunamadı:', usageResult.error);
+    if (attemptResult.error) console.error('Sınav sonucu okunamadı:', attemptResult.error);
+    completedIds = (completionResult.data || []).map(item => item.lesson_id);
+    todayDone = Number(usageResult.data?.completed_count || 0);
+    latestAttempt = attemptResult.data || null;
   }
-  currentProgress = progress;
-
-  const completedIds = Array.isArray(progress?.completed_lessons) ? progress.completed_lessons : [];
   const todayKey = todayISO();
-  const dailyMap = (progress?.daily_completed && typeof progress.daily_completed === 'object')
-    ? progress.daily_completed
-    : {};
-  const todayDone = Number(dailyMap[todayKey] || 0);
-  const dailyLimit = Number(course.daily_lesson_limit || 5);
+  const dailyMap = { [todayKey]: todayDone };
+  const progress = {
+    completed_lessons: completedIds,
+    daily_completed: dailyMap,
+    passed: Boolean(latestAttempt?.passed),
+    quiz_attempts: Number(latestAttempt?.attempt_no || 0),
+    latest_attempt: latestAttempt
+  };
+  currentProgress = progress;
+  const dailyLimit = Number(course.daily_limit || 2);
   const limitReached = todayDone >= dailyLimit;
   const access = canAccessCourse(course);
   const allLessonsDone = lessons.length > 0 && completedIds.length >= lessons.length;
@@ -469,7 +483,7 @@ function updateLessonActionButtons() {
 }
 
 async function openClassroom(startIndex = 0) {
-  if (!student || !student.sicil_no) {
+  if (!student || !student.id) {
     showToast('Derse başlamak için önce Kullanıcı Girişi yapmalısınız.', true);
     openStudentModal();
     return;
@@ -572,73 +586,44 @@ function exitClassroom() {
 }
 
 async function completeCurrentLesson(autoTriggered = false) {
-  if (!student || !student.sicil_no || !currentCourse) return;
-  const lesson = currentLessons[currentLessonIndex];
-  if (!lesson) return;
-
-  if (lesson.video_url && !currentLessonVideoCompleted) {
-    if (!autoTriggered) {
-      showToast('Video bitmeden ders tamamlandı olarak işaretlenemez.', true);
-    }
+  if (!student?.id || !currentCourse) {
+    showToast('Ders ilerlemesini kaydetmek için kullanıcı girişi yapın.', true);
     return;
   }
-
-  const completedIds = Array.isArray(currentProgress?.completed_lessons)
-    ? [...currentProgress.completed_lessons]
-    : [];
-
+  const lesson = currentLessons[currentLessonIndex];
+  if (!lesson) return;
+  if (lesson.video_url && !currentLessonVideoCompleted) {
+    if (!autoTriggered) showToast('Video bitmeden ders tamamlandı olarak işaretlenemez.', true);
+    return;
+  }
+  const completedIds = Array.isArray(currentProgress?.completed_lessons) ? currentProgress.completed_lessons : [];
   if (completedIds.includes(lesson.id)) {
     updateLessonActionButtons();
     return;
   }
-
-  const todayKey = todayISO();
-  const dailyMap = (currentProgress?.daily_completed && typeof currentProgress.daily_completed === 'object')
-    ? { ...currentProgress.daily_completed }
-    : {};
-  const todayDone = Number(dailyMap[todayKey] || 0);
-  const dailyLimit = Number(currentCourse.daily_lesson_limit || 5);
-
-  if (todayDone >= dailyLimit) {
-    showToast(`Bugünkü ders tamamlama limitinize (${dailyLimit}) ulaştınız.`, true);
-    return;
+  if (!sb) return showToast('Veritabanı bağlantısı kurulamadı.', true);
+  const completeBtn = document.getElementById('btn-complete-lesson');
+  if (completeBtn) { completeBtn.disabled = true; completeBtn.textContent = 'Kaydediliyor…'; }
+  try {
+    const { data, error } = await sb.rpc('complete_lesson', {
+      p_course_id: currentCourse.id,
+      p_lesson_id: lesson.id
+    });
+    if (error) throw error;
+    if (!data || data.ok !== true) throw new Error((data && data.message) || 'Ders tamamlanamadı.');
+    await selectCourse(currentCourse.id);
+    currentLessonVideoCompleted = true;
+    updateLessonActionButtons();
+    showToast(data.already_completed
+      ? 'Bu ders zaten tamamlanmış.'
+      : 'Ders tamamlandı. Bugünkü kota: ' + data.completed_count + ' / ' + data.daily_limit);
+  } catch (err) {
+    console.error('Ders tamamlama hatası:', err);
+    const message = String((err && err.message) || '');
+    showToast(message.includes('daily_limit_reached')
+      ? 'Bugünkü ders tamamlama limitinize ulaştınız.'
+      : (message || 'Ders ilerlemesi kaydedilemedi.'), true);
+    if (completeBtn) { completeBtn.disabled = false; updateLessonActionButtons(); }
   }
+}
 
-  completedIds.push(lesson.id);
-  dailyMap[todayKey] = todayDone + 1;
-
-  const allDone = currentLessons.length > 0 && completedIds.length >= currentLessons.length;
-  const payload = {
-    sicil_no: student.sicil_no,
-    full_name: student.full_name || '',
-    rank: student.rank || '',
-    user_type: student.user_type || 'corporate',
-    email: student.email || '',
-    phone: student.phone || '',
-    bio: student.bio || '',
-    course_id: currentCourse.id,
-    completed_lessons: completedIds,
-    daily_completed: dailyMap,
-    completed_at: allDone ? new Date().toISOString() : (currentProgress?.completed_at || null),
-    updated_at: new Date().toISOString()
-  };
-
-  if (sb) {
-    const { data, error } = await sb
-      .from('user_progress')
-      .upsert(payload, { onConflict: 'sicil_no,course_id' })
-      .select()
-      .maybeSingle();
-
-    if (error) {
-      showToast('Ders ilerlemesi kaydedilemedi: ' + error.message, true);
-      return;
-    }
-    currentProgress = data || payload;
-  } else {
-    currentProgress = payload;
-  }
-
-  updateLessonActionButtons();
-  showToast(autoTriggered ? 'Video tamamlandı, ders kayda geçti.' : 'Ders tamamlandı olarak kaydedildi.');
-  }
