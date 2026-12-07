@@ -19,7 +19,7 @@ let currentLessonIndex = 0;
 let currentProgress = null;
 let adminUnlocked = false;
 
-let student = JSON.parse(localStorage.getItem('msa_student') || 'null');
+let student = null;
 
 function getSavedSupabaseConfig() {
   return {
