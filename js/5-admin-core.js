@@ -434,10 +434,6 @@ function renderAdminNewCourseBox() {
         <input id="nc-cert-type" type="text" value="Eğitim Sertifikası" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
       </div>
       <div>
-        <label class="block text-xs font-bold text-slate-700 mb-1">Belge Resmi / Amblem URL</label>
-        <input id="nc-cert-img" type="url" placeholder="https://..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
-      </div>
-      <div>
         <label class="block text-xs font-bold text-slate-700 mb-1">Günlük Ders Limiti</label>
         <input id="nc-daily-limit" type="number" min="1" value="2" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
       </div>
@@ -465,11 +461,6 @@ function renderAdminNewCourseBox() {
           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300"></textarea>
       </div>
       <div class="md:col-span-2">
-        <label class="block text-xs font-bold text-slate-700 mb-1">Eğitim Kaynakları (Doküman, Mevzuat, Bağlantı)</label>
-        <textarea id="nc-sources" rows="2" placeholder="Kaynak listesi..."
-          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300"></textarea>
-      </div>
-      <div class="md:col-span-2">
         <label class="block text-xs font-bold text-slate-700 mb-1">Eğitim Açıklaması *</label>
         <textarea id="nc-desc" rows="3" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300"></textarea>
       </div>
@@ -492,15 +483,13 @@ async function createCourseItem(e) {
     audience_type: document.getElementById('nc-audience')?.value || 'all',
     cover_image_url: (document.getElementById('nc-cover')?.value || '').trim(),
     certificate_type: (document.getElementById('nc-cert-type')?.value || 'Eğitim Sertifikası').trim(),
-    cert_image_url: (document.getElementById('nc-cert-img')?.value || '').trim(),
     daily_limit: Number(document.getElementById('nc-daily-limit')?.value || 2),
     passing_score: Number(document.getElementById('nc-pass-score')?.value || 70),
     max_attempts: Number(document.getElementById('nc-max-attempts')?.value || 3),
-    cert_title: (document.getElementById('nc-cert-title')?.value || '').trim(),
-    signer_name: (document.getElementById('nc-signer-name')?.value || '').trim(),
-    signer_title: (document.getElementById('nc-signer-title')?.value || '').trim(),
+    cert_main_title: (document.getElementById('nc-cert-title')?.value || '').trim(),
+    cert_signer_name: (document.getElementById('nc-signer-name')?.value || '').trim(),
+    cert_signer_title: (document.getElementById('nc-signer-title')?.value || '').trim(),
     cert_body_template: (document.getElementById('nc-cert-template')?.value || '').trim(),
-    source_materials: (document.getElementById('nc-sources')?.value || '').trim(),
     description: (document.getElementById('nc-desc')?.value || '').trim(),
     is_published: true
   };
@@ -826,7 +815,6 @@ async function loadAdminManageDetails() {
           <label class="block text-xs font-bold text-slate-700 mb-1">Belge Türü &amp; Belge Görseli URL</label>
           <div class="grid grid-cols-2 gap-2">
             <input id="ec-cert-type" type="text" value="${escapeHtml(course.certificate_type || 'Eğitim Sertifikası')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white" />
-            <input id="ec-cert-img" type="url" value="${escapeHtml(course.cert_image_url || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white" />
           </div>
         </div>
         <div>
@@ -843,7 +831,6 @@ async function loadAdminManageDetails() {
         </div>
         <div class="md:col-span-2">
           <label class="block text-xs font-bold text-slate-700 mb-1">Kaynaklar</label>
-          <textarea id="ec-sources" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">${escapeHtml(course.source_materials || '')}</textarea>
         </div>
         <div class="md:col-span-2">
           <label class="block text-xs font-bold text-slate-700 mb-1">Açıklama</label>
@@ -905,12 +892,10 @@ async function saveEditedCourseItem(e, courseId) {
     audience_type: document.getElementById('ec-audience')?.value || 'all',
     cover_image_url: (document.getElementById('ec-cover')?.value || '').trim(),
     certificate_type: (document.getElementById('ec-cert-type')?.value || 'Eğitim Sertifikası').trim(),
-    cert_image_url: (document.getElementById('ec-cert-img')?.value || '').trim(),
     daily_limit: Number(document.getElementById('ec-daily')?.value || 2),
     passing_score: Number(document.getElementById('ec-pass')?.value || 70),
     max_attempts: Number(document.getElementById('ec-attempts')?.value || 3),
     cert_body_template: (document.getElementById('ec-cert-template')?.value || '').trim(),
-    source_materials: (document.getElementById('ec-sources')?.value || '').trim(),
     description: (document.getElementById('ec-desc')?.value || '').trim()
   };
 
