@@ -434,6 +434,10 @@ function renderAdminNewCourseBox() {
         <input id="nc-cert-type" type="text" value="Eğitim Sertifikası" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
       </div>
       <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Sertifika Geçerlilik Süresi (gün) *</label>
+        <input id="nc-validity-days" type="number" min="1" step="1" required placeholder="Örn: 365" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+      </div>
+      <div>
         <label class="block text-xs font-bold text-slate-700 mb-1">Günlük Ders Limiti</label>
         <input id="nc-daily-limit" type="number" min="1" value="2" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
       </div>
@@ -477,12 +481,19 @@ async function createCourseItem(e) {
   e.preventDefault();
   if (!sb) return;
 
+  const validityDays = Number(document.getElementById('nc-validity-days')?.value);
+  if (!Number.isInteger(validityDays) || validityDays < 1) {
+    showToast('Sertifika geçerlilik süresi en az 1 gün olmalıdır.', true);
+    return;
+  }
+
   const payload = {
     title: (document.getElementById('nc-title')?.value || '').trim(),
     category: document.getElementById('nc-category')?.value || 'Genel',
     audience_type: document.getElementById('nc-audience')?.value || 'all',
     cover_image_url: (document.getElementById('nc-cover')?.value || '').trim(),
     certificate_type: (document.getElementById('nc-cert-type')?.value || 'Eğitim Sertifikası').trim(),
+    validity_days: validityDays,
     daily_limit: Number(document.getElementById('nc-daily-limit')?.value || 2),
     passing_score: Number(document.getElementById('nc-pass-score')?.value || 70),
     max_attempts: Number(document.getElementById('nc-max-attempts')?.value || 3),
@@ -818,6 +829,10 @@ async function loadAdminManageDetails() {
           </div>
         </div>
         <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Sertifika Geçerlilik Süresi (gün) *</label>
+          <input id="ec-validity-days" type="number" min="1" step="1" required value="${Number(course.validity_days) || ''}" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white" />
+        </div>
+        <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">Kota / Geçme Notu / Hak</label>
           <div class="grid grid-cols-3 gap-2">
             <input id="ec-daily" type="number" min="1" value="${course.daily_limit || 2}" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white" />
@@ -886,12 +901,19 @@ async function saveEditedCourseItem(e, courseId) {
   e.preventDefault();
   if (!sb || !courseId) return;
 
+  const validityDays = Number(document.getElementById('ec-validity-days')?.value);
+  if (!Number.isInteger(validityDays) || validityDays < 1) {
+    showToast('Sertifika geçerlilik süresi en az 1 gün olmalıdır.', true);
+    return;
+  }
+
   const payload = {
     title: (document.getElementById('ec-title')?.value || '').trim(),
     category: document.getElementById('ec-category')?.value || 'Genel',
     audience_type: document.getElementById('ec-audience')?.value || 'all',
     cover_image_url: (document.getElementById('ec-cover')?.value || '').trim(),
     certificate_type: (document.getElementById('ec-cert-type')?.value || 'Eğitim Sertifikası').trim(),
+    validity_days: validityDays,
     daily_limit: Number(document.getElementById('ec-daily')?.value || 2),
     passing_score: Number(document.getElementById('ec-pass')?.value || 70),
     max_attempts: Number(document.getElementById('ec-attempts')?.value || 3),
