@@ -229,6 +229,8 @@ async function openCourseCertificate(courseId) {
     .select('*')
     .eq('user_id', student.id)
     .eq('course_id', courseId)
+    .order('issue_date', { ascending: false })
+    .limit(1)
     .maybeSingle();
 
   if (error || !cert) {
@@ -281,7 +283,7 @@ function openCertificateModal(cert, courseObj = null) {
         .replace(/\{EGITIM_ADI\}/g, cert.course_title || '')
         .replace(/\{AD_SOYAD\}/g, fullName)
         .replace(/\{ERISIM_TURU\}/g, audienceText)
-    : `${fullName} (${idLabel}), "${cert.course_title}" (${audienceText}) eğitim programını %${data.score || 0} başarı puanıyla tamamlayarak bu belgeyi almaya hak kazanmıştır.`;
+    : `${fullName} (${idLabel}), "${cert.course_title}" (${audienceText}) eğitim programını başarıyla tamamlayarak bu belgeyi almaya hak kazanmıştır.`;
 
   const statusBadge = cert.status !== 'valid' || (cert.end_date && cert.end_date < todayISO())
     ? '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-800">İPTAL EDİLMİŞ BELGE</span>'
@@ -312,8 +314,8 @@ function openCertificateModal(cert, courseObj = null) {
               : `<div class="w-12 h-12 rounded-full border-2 border-stone-600 flex items-center justify-center font-extrabold text-sm">MSB</div>`
             }
             <div>
-              <div class="text-xs font-extrabold uppercase tracking-wider text-stone-700">${escapeHtml(cObj.org_header || 'Msb-Academi')}</div>
-              <div class="text-[11px] font-semibold text-stone-600">${escapeHtml(cObj.unit_header || 'EĞİTİM VE BELGELENDİRME MERKEZİ')}</div>
+              <div class="text-xs font-extrabold uppercase tracking-wider text-stone-700">${escapeHtml(cObj.cert_header || 'Msb-Academi')}</div>
+              <div class="text-[11px] font-semibold text-stone-600">${escapeHtml(cObj.cert_subheader || 'EĞİTİM VE BELGELENDİRME MERKEZİ')}</div>
             </div>
           </div>
 
@@ -327,7 +329,7 @@ function openCertificateModal(cert, courseObj = null) {
 
         <div class="text-center space-y-3 py-2">
           <h2 class="cert-title text-2xl sm:text-3xl font-bold text-stone-900">
-            ${escapeHtml(cObj.cert_title || cObj.certificate_type || 'EĞİTİM SERTİFİKASI')}
+            ${escapeHtml(cObj.cert_main_title || cObj.certificate_type || 'EĞİTİM SERTİFİKASI')}
           </h2>
           <div class="text-xl sm:text-2xl font-extrabold text-stone-950">${escapeHtml(fullName)}</div>
           <p class="text-sm sm:text-base text-stone-800 max-w-2xl mx-auto leading-relaxed">
@@ -402,7 +404,7 @@ async function loadMyCertificates() {
             ${validBadge}
           </div>
           <div class="text-xs text-slate-600">
-            Belge No: <strong>${escapeHtml(cert.cert_no)}</strong> • ${escapeHtml(formatIdentityLabel(cert))} • ${escapeHtml(formatAudienceLabel(cObj))} • Tarih: ${escapeHtml(formatDateTR(cert.issued_at))}
+            Belge No: <strong>${escapeHtml(cert.certificate_no)}</strong> • ${escapeHtml(formatIdentityLabel(cert))} • ${escapeHtml(formatAudienceLabel(cObj))} • Tarih: ${escapeHtml(formatDateTR(cert.issue_date))}
           </div>
         </div>
         <button type="button" onclick="openCourseCertificate('${cert.course_id}')"
@@ -444,16 +446,17 @@ async function verifyCertificate(presetCertNo = '') {
   }
 
   const isValid = data.status === 'valid';
+  const cObj = (courses || []).find(c => c.id === data.course_id) || null;
+  const verificationStatus = data.status === 'revoked' ? 'Uyarı: Bu Belge İptal Edilmiştir' : data.status === 'expired' ? 'Uyarı: Bu Belgenin Süresi Dolmuştur' : 'Belge Doğrulandı: Geçerli Kayıt';
 
   box.innerHTML = `
     <div class="p-4 rounded-2xl border ${isValid ? 'border-emerald-200 bg-emerald-50/70' : 'border-rose-200 bg-rose-50/70'} space-y-2 text-xs sm:text-sm">
       <div class="font-extrabold ${isValid ? 'text-emerald-900' : 'text-rose-900'}">
-        ${isValid ? 'Belge Doğrulandı: Geçerli Kayıt' : 'Uyarı: Bu Belge İptal Edilmiştir'}
+        ${verificationStatus}
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-800">
         <div><strong>Belge No:</strong> ${escapeHtml(data.certificate_no)}</div>
         <div><strong>Katılımcı:</strong> ${escapeHtml(data.full_name)}</div>
-        <div><strong>Kimlik:</strong> ${escapeHtml((data.identity_type === 'tc' ? 'T.C. No' : 'Sicil No') + (data.identity_last4 ? ': •••• ' + data.identity_last4 : ''))}</div>
         <div><strong>Eğitim:</strong> ${escapeHtml(data.course_title)}</div>
         <div><strong>Kapsam:</strong> ${escapeHtml(formatAudienceLabel(cObj))}</div>
         <div><strong>Veriliş Tarihi:</strong> ${escapeHtml(formatDateTR(data.issue_date))}</div>
