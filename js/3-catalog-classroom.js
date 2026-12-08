@@ -222,17 +222,6 @@ async function selectCourse(courseId) {
   const container = document.getElementById('course-detail-content');
   if (!container) return;
 
-  const sourceListHtml = course.source_materials
-    ? `<div class="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200 text-xs text-slate-800 whitespace-pre-line"><strong>Eğitim Kaynakları:</strong>\n${escapeHtml(course.source_materials)}</div>`
-    : '';
-
-  const certPreviewImgHtml = course.cert_image_url
-    ? `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-         <div class="text-xs font-bold text-slate-700">Sertifika Görseli / Amblemi</div>
-         <img src="${escapeHtml(course.cert_image_url)}" alt="Sertifika Görseli" class="max-h-28 rounded-lg object-contain border border-slate-200 bg-white p-1" />
-       </div>`
-    : '';
-
   container.innerHTML = `
     <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
       <button type="button" onclick="navigateView('home')" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold">
