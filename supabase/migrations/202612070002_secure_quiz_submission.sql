@@ -20,7 +20,9 @@ declare
   v_completed_at timestamptz := now();
 begin
   if v_user_id is null then raise exception 'authentication_required'; end if;
-  if jsonb_typeof(p_answers) <> 'array' then raise exception 'invalid_answers'; end if;
+  if p_answers is null or jsonb_typeof(p_answers) <> 'array' then
+    raise exception 'invalid_answers';
+  end if;
 
   select c.passing_score, c.max_attempts
     into v_passing_score, v_max_attempts
@@ -67,6 +69,15 @@ begin
       on q.id = x.question_id and q.course_id = p_course_id
     where q.id is null
   ) then raise exception 'invalid_question'; end if;
+
+  if exists (
+    select 1
+    from public.quiz_questions q
+    left join public.quiz_answer_keys k on k.question_id = q.id
+    where q.course_id = p_course_id and k.question_id is null
+  ) then
+    raise exception 'quiz_answer_key_incomplete';
+  end if;
 
   select count(*) into v_correct_count
   from jsonb_to_recordset(p_answers) as x(question_id uuid, answer text)
