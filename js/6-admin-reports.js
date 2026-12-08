@@ -472,9 +472,9 @@ function renderTrackingBatchTable() {
                   Hak Sıfırla
                 </button>
                 ${cert ? `
-                  <button type="button" onclick="toggleCertificateValidity('${cert.id}', ${cert.status !== 'valid' || (cert.end_date && cert.end_date < todayISO()) ? 'true' : 'false'})"
-                    class="px-2 py-1 rounded-lg ${cert.is_valid === false ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'} font-bold">
-                    ${cert.is_valid === false ? 'Belgeyi Aktif Et' : 'Belgeyi İptal Et'}
+                  <button type="button" onclick="toggleCertificateValidity('${cert.id}', ${cert.status === 'revoked' ? 'true' : 'false'})"
+                    class="px-2 py-1 rounded-lg ${cert.status === 'revoked' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'} font-bold">
+                    ${cert.status === 'revoked' ? 'Belgeyi Aktif Et' : 'Belgeyi İptal Et'}
                   </button>
                 ` : ''}
               </td>
