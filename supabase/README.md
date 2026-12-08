@@ -14,7 +14,7 @@ The migrations were aligned to the schema details supplied for this project:
 - Certificate status values: `valid`, `revoked`, `expired`.
 - Lesson completion checks only published lessons marked `is_required = true`.
 
-Before applying, confirm the remaining `quiz_questions` columns used by the frontend, especially `option_d` and `created_at`. The browser must never receive `quiz_answer_keys`.
+The supplied `quiz_questions` schema confirms `option_a` through `option_d`, `order_no`, and `created_at`; the frontend's four-option query and created-time ordering match those columns. The browser must never receive `quiz_answer_keys`.
 
 ## Edge Functions
 
