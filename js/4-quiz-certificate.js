@@ -285,9 +285,12 @@ function openCertificateModal(cert, courseObj = null) {
         .replace(/\{ERISIM_TURU\}/g, audienceText)
     : `${fullName} (${idLabel}), "${cert.course_title}" (${audienceText}) eğitim programını başarıyla tamamlayarak bu belgeyi almaya hak kazanmıştır.`;
 
-  const statusBadge = cert.status !== 'valid' || (cert.end_date && cert.end_date < todayISO())
+  const isExpired = cert.status === 'expired' || (cert.end_date && cert.end_date < todayISO());
+  const statusBadge = cert.status === 'revoked'
     ? '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-800">İPTAL EDİLMİŞ BELGE</span>'
-    : '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800">GEÇERLİ BELGE</span>';
+    : isExpired
+      ? '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800">SÜRESİ DOLMUŞ BELGE</span>'
+      : '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800">GEÇERLİ BELGE</span>';
 
   body.innerHTML = `
     <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
@@ -389,9 +392,11 @@ async function loadMyCertificates() {
 
   box.innerHTML = data.map(cert => {
     const cObj = (courses || []).find(c => c.id === cert.course_id) || null;
-    const validBadge = cert.status !== 'valid' || (cert.end_date && cert.end_date < todayISO())
+    const validBadge = cert.status === 'revoked'
       ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800">İptal Edilmiş</span>'
-      : '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Geçerli</span>';
+      : cert.status === 'expired' || (cert.end_date && cert.end_date < todayISO())
+        ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">Süresi Dolmuş</span>'
+        : '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Geçerli</span>';
 
     return `
       <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
