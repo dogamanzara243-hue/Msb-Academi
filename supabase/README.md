@@ -12,6 +12,7 @@ The migrations were aligned to the schema details supplied for this project:
 - `quiz_attempts(user_id, course_id, score, passed, answers, attempt_no, completed_at)`
 - `certificates(certificate_no, user_id, course_id, course_title, full_name, identity_type, identity_last4, start_date, end_date, issue_date, validity_period, signatory_name, authority_title, status)`
 - Certificate status values: `valid`, `revoked`, `expired`.
+- Every course must have `validity_days` set to an integer of at least 1; `NULL`, zero, and negative values are rejected. Certificates expire after that many days; indefinite certificates are not supported.
 - Lesson completion checks only published lessons marked `is_required = true`.
 
 The supplied `quiz_questions` schema confirms `option_a` through `option_d`, `order_no`, and `created_at`; the frontend's four-option query and created-time ordering match those columns. The browser must never receive `quiz_answer_keys`.
