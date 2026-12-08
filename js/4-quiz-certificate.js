@@ -58,7 +58,7 @@ async function openQuizModal(courseId) {
   }
 
   const { data: lessons, error: lessonError } = await sb
-    .from('lessons').select('id').eq('course_id', course.id).eq('is_published', true);
+    .from('lessons').select('id').eq('course_id', course.id).eq('is_published', true).eq('is_required', true);
   if (lessonError) return showToast('Ders durumu kontrol edilemedi.', true);
   const { data: completions, error: completionError } = await sb
     .from('lesson_completions').select('lesson_id')
@@ -76,9 +76,10 @@ async function openQuizModal(courseId) {
     passed: Boolean(latestAttempt?.passed),
     latest_attempt: latestAttempt
   };
-  const completedIds = progress.completed_lessons;
-  if (!lessons?.length || completedIds.length < lessons.length) {
-    showToast('Sınava girebilmek için kursun tüm derslerini tamamlamalısınız.', true);
+  const requiredLessonIds = (lessons || []).map(x => x.id);
+  const completedIds = progress.completed_lessons.filter(id => requiredLessonIds.includes(id));
+  if (!lessons?.length || completedIds.length < requiredLessonIds.length) {
+    showToast('Sınava girebilmek için zorunlu dersleri tamamlamalısınız.', true);
     return;
   }
 
@@ -197,29 +198,12 @@ async function submitQuiz(e) {
       if (currentCourse?.id === finishedCourse.id) await selectCourse(finishedCourse.id);
       return;
     }
-    const certResult = await sb.from('certificates').select('*')
-      .eq('user_id', student.id).eq('course_id', finishedCourse.id).maybeSingle();
+    const certResult = await sb.rpc('issue_course_certificate', {
+      p_course_id: finishedCourse.id
+    });
     if (certResult.error) throw certResult.error;
-    let certRecord = certResult.data;
-    if (!certRecord) {
-      const certPayload = {
-        cert_no: generateCertificateNo(),
-        user_id: student.id,
-        identity_type: student.identity_type,
-        identity_last4: student.identity_last4,
-        full_name: student.full_name || '',
-        rank: student.rank || '',
-        course_id: finishedCourse.id,
-        course_title: finishedCourse.title,
-        certificate_type: finishedCourse.certificate_type || 'Eğitim Sertifikası',
-        score: data.score,
-        validity_period: finishedCourse.validity_period || 'Süresiz',
-        is_valid: true
-      };
-      const inserted = await sb.from('certificates').insert(certPayload).select('*').single();
-      if (inserted.error) throw inserted.error;
-      certRecord = inserted.data;
-    }
+    const certRecord = certResult.data;
+    if (!certRecord || !certRecord.certificate_no) throw new Error('Sertifika oluşturulamadı.');
     showToast('Tebrikler! Sınavı %' + data.score + ' puanla geçtiniz ve belgeniz oluşturuldu.');
     if (currentCourse?.id === finishedCourse.id) await selectCourse(finishedCourse.id);
     openCertificateModal(certRecord, finishedCourse);
@@ -286,8 +270,8 @@ function openCertificateModal(cert, courseObj = null) {
   const fullName = formatDisplayName(cert) || cert.full_name || '';
   const idLabel = formatIdentityLabel(cert);
   const audienceText = formatAudienceLabel(cObj);
-  const issueDate = formatDateTR(cert.issued_at);
-  const verifyUrl = buildVerifyUrl(cert.cert_no);
+  const issueDate = formatDateTR(cert.issue_date);
+  const verifyUrl = buildVerifyUrl(cert.certificate_no);
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=130x130&data=${encodeURIComponent(verifyUrl)}`;
 
   const templateText = (cObj.cert_body_template || '').trim();
@@ -297,9 +281,9 @@ function openCertificateModal(cert, courseObj = null) {
         .replace(/\{EGITIM_ADI\}/g, cert.course_title || '')
         .replace(/\{AD_SOYAD\}/g, fullName)
         .replace(/\{ERISIM_TURU\}/g, audienceText)
-    : `${fullName} (${idLabel}), "${cert.course_title}" (${audienceText}) eğitim programını %${cert.score || 0} başarı puanıyla tamamlayarak bu belgeyi almaya hak kazanmıştır.`;
+    : `${fullName} (${idLabel}), "${cert.course_title}" (${audienceText}) eğitim programını %${data.score || 0} başarı puanıyla tamamlayarak bu belgeyi almaya hak kazanmıştır.`;
 
-  const statusBadge = cert.is_valid === false
+  const statusBadge = cert.status !== 'valid' || (cert.end_date && cert.end_date < todayISO())
     ? '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-800">İPTAL EDİLMİŞ BELGE</span>'
     : '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800">GEÇERLİ BELGE</span>';
 
@@ -334,7 +318,7 @@ function openCertificateModal(cert, courseObj = null) {
           </div>
 
           <div class="text-right text-xs space-y-0.5">
-            <div><strong>Belge No:</strong> ${escapeHtml(cert.cert_no)}</div>
+            <div><strong>Belge No:</strong> ${escapeHtml(cert.certificate_no)}</div>
             <div><strong>${escapeHtml(idLabel)}</strong></div>
             <div><strong>Tarih:</strong> ${escapeHtml(issueDate)}</div>
             <div><strong>Geçerlilik:</strong> ${escapeHtml(cert.validity_period || 'Süresiz')}</div>
@@ -343,7 +327,7 @@ function openCertificateModal(cert, courseObj = null) {
 
         <div class="text-center space-y-3 py-2">
           <h2 class="cert-title text-2xl sm:text-3xl font-bold text-stone-900">
-            ${escapeHtml(cObj.cert_title || cert.certificate_type || 'EĞİTİM SERTİFİKASI')}
+            ${escapeHtml(cObj.cert_title || cObj.certificate_type || 'EĞİTİM SERTİFİKASI')}
           </h2>
           <div class="text-xl sm:text-2xl font-extrabold text-stone-950">${escapeHtml(fullName)}</div>
           <p class="text-sm sm:text-base text-stone-800 max-w-2xl mx-auto leading-relaxed">
@@ -353,8 +337,8 @@ function openCertificateModal(cert, courseObj = null) {
 
         <div class="flex flex-wrap items-end justify-between gap-4 pt-4 border-t border-stone-400/50 text-xs">
           <div>
-            <div class="font-extrabold text-stone-900">${escapeHtml(cObj.signer_name || 'Msb-Academi Koordinatörlüğü')}</div>
-            <div class="text-stone-600">${escapeHtml(cObj.signer_title || 'Eğitim Yetkilisi')}</div>
+            <div class="font-extrabold text-stone-900">${escapeHtml(cert.signatory_name || cObj.cert_signer_name || 'Msb-Academi Koordinatörlüğü')}</div>
+            <div class="text-stone-600">${escapeHtml(cert.authority_title || cObj.cert_signer_title || 'Eğitim Yetkilisi')}</div>
           </div>
 
           <div class="flex items-center gap-3">
@@ -392,7 +376,7 @@ async function loadMyCertificates() {
     .from('certificates')
     .select('*')
     .eq('user_id', student.id)
-    .order('issued_at', { ascending: false });
+    .order('issue_date', { ascending: false });
 
   if (error) {
     box.innerHTML = `<div class="text-xs text-rose-700">Belgeler yüklenemedi: ${escapeHtml(error.message)}</div>`;
@@ -406,7 +390,7 @@ async function loadMyCertificates() {
 
   box.innerHTML = data.map(cert => {
     const cObj = (courses || []).find(c => c.id === cert.course_id) || null;
-    const validBadge = cert.is_valid === false
+    const validBadge = cert.status !== 'valid' || (cert.end_date && cert.end_date < todayISO())
       ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800">İptal Edilmiş</span>'
       : '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Geçerli</span>';
 
@@ -450,19 +434,16 @@ async function verifyCertificate(presetCertNo = '') {
     return;
   }
 
-  const { data, error } = await sb
-    .from('certificates')
-    .select('*')
-    .eq('cert_no', certNo)
-    .maybeSingle();
+  const { data, error } = await sb.rpc('verify_certificate', {
+    p_certificate_no: certNo
+  });
 
-  if (error || !data) {
+  if (error || !data || data.found !== true) {
     box.innerHTML = `<div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-800">Belge numarası (${escapeHtml(certNo)}) sistemde bulunamadı.</div>`;
     return;
   }
 
-  const cObj = (courses || []).find(c => c.id === data.course_id) || null;
-  const isValid = data.is_valid !== false;
+  const isValid = data.status === 'valid';
 
   box.innerHTML = `
     <div class="p-4 rounded-2xl border ${isValid ? 'border-emerald-200 bg-emerald-50/70' : 'border-rose-200 bg-rose-50/70'} space-y-2 text-xs sm:text-sm">
@@ -470,12 +451,12 @@ async function verifyCertificate(presetCertNo = '') {
         ${isValid ? 'Belge Doğrulandı: Geçerli Kayıt' : 'Uyarı: Bu Belge İptal Edilmiştir'}
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-800">
-        <div><strong>Belge No:</strong> ${escapeHtml(data.cert_no)}</div>
-        <div><strong>Katılımcı:</strong> ${escapeHtml(formatDisplayName(data))}</div>
-        <div><strong>Kimlik:</strong> ${escapeHtml(formatIdentityLabel(data))}</div>
+        <div><strong>Belge No:</strong> ${escapeHtml(data.certificate_no)}</div>
+        <div><strong>Katılımcı:</strong> ${escapeHtml(data.full_name)}</div>
+        <div><strong>Kimlik:</strong> ${escapeHtml((data.identity_type === 'tc' ? 'T.C. No' : 'Sicil No') + (data.identity_last4 ? ': •••• ' + data.identity_last4 : ''))}</div>
         <div><strong>Eğitim:</strong> ${escapeHtml(data.course_title)}</div>
         <div><strong>Kapsam:</strong> ${escapeHtml(formatAudienceLabel(cObj))}</div>
-        <div><strong>Veriliş Tarihi:</strong> ${escapeHtml(formatDateTR(data.issued_at))}</div>
+        <div><strong>Veriliş Tarihi:</strong> ${escapeHtml(formatDateTR(data.issue_date))}</div>
       </div>
     </div>
   `;
