@@ -15,7 +15,7 @@ declare
   v_attempt public.quiz_attempts%rowtype;
   v_certificate public.certificates%rowtype;
   v_certificate_no text;
-  v_start_date date := current_date;
+  v_start_date date := (now() at time zone 'Europe/Istanbul')::date;
   v_end_date date;
   v_validity_period text;
 begin
@@ -153,7 +153,7 @@ begin
 
   v_status := case
     when v_certificate.status = 'revoked' then 'revoked'
-    when v_certificate.end_date < current_date then 'expired'
+    when v_certificate.end_date < (now() at time zone 'Europe/Istanbul')::date then 'expired'
     else v_certificate.status
   end;
 
