@@ -97,13 +97,15 @@ function renderAdminApprovalBox() {
   if (!mount) return;
 
   mount.innerHTML = `
-    <form onsubmit="quickApproveIdentity(event)" class="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs sm:text-sm">
+    <form onsubmit="quickApproveIdentity(event)" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs sm:text-sm">
       <input id="app-sicil" type="text" required placeholder="T.C. No (11 hane) veya Sicil No *"
         class="px-3.5 py-2.5 rounded-xl border border-slate-300 uppercase" />
       <input id="app-fullname" type="text" required placeholder="Ad Soyad *"
         class="px-3.5 py-2.5 rounded-xl border border-slate-300" />
-      <input id="app-rank" type="text" placeholder="Rütbe / Unvan / Sivil"
+      <input id="app-rank" type="text" placeholder="Rütbe / Unvan"
         class="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+      <input id="app-email" type="email" required placeholder="E-posta *" class="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+      <input id="app-password" type="password" required minlength="8" placeholder="İlk parola (en az 8 karakter) *" class="px-3.5 py-2.5 rounded-xl border border-slate-300" />
       <button type="submit" class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold">
         T.C. / Sicil Ekle ve Onayla
       </button>
@@ -111,44 +113,41 @@ function renderAdminApprovalBox() {
   `;
 }
 
-async function addOrApproveIdentityRecord({ sicilNo, fullName, rank = '', userType = '', email = '', phone = '', bio = '' }) {
-  const cleanSicil = normalizeSicil(sicilNo);
+async function addOrApproveIdentityRecord({ sicilNo, fullName, rank = '', userType = '', email = '', password = '', phone = '' }) {
+  const identity = normalizeSicil(sicilNo);
   const cleanName = String(fullName || '').trim();
-  if (!cleanSicil || !cleanName) {
-    return { ok: false, message: 'T.C./Sicil ve Ad Soyad gereklidir.' };
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!identity || !cleanName || !cleanEmail || !password) {
+    return { ok: false, message: 'Kimlik, ad soyad, e-posta ve ilk parola zorunludur.' };
   }
-
-  const digits = cleanSicil.replace(/\D/g, '');
-  if (digits.length === 11 && !isValidTcKimlik(digits)) {
-    return { ok: false, message: `Geçersiz 11 haneli T.C. No: ${cleanSicil}` };
+  const digits = identity.replace(/\D/g, '');
+  const identityType = digits.length === 11 ? 'tc' : 'sicil';
+  if (identityType === 'tc' && !isValidTcKimlik(digits)) {
+    return { ok: false, message: 'Geçerli 11 haneli T.C. Kimlik Numarası girin.' };
   }
-
-  const inferredType = userType || (digits.length === 11 ? 'civil' : 'corporate');
-
-  if (!sb) {
-    return { ok: false, message: 'Supabase bağlantısı kurulu değil.' };
+  if (identityType === 'sicil' && !/^[A-Z0-9._/-]{3,32}$/.test(identity)) {
+    return { ok: false, message: 'Sicil numarası biçimi geçersiz.' };
   }
+  if (String(password).length < 8) return { ok: false, message: 'İlk parola en az 8 karakter olmalıdır.' };
+  if (!sb) return { ok: false, message: 'Supabase bağlantısı kurulu değil.' };
 
-  const payload = {
-    sicil_no: cleanSicil,
-    full_name: cleanName,
-    rank: String(rank || '').trim(),
-    user_type: inferredType,
-    email: String(email || '').trim(),
-    phone: String(phone || '').trim(),
-    bio: String(bio || '').trim(),
-    is_active: true
-  };
-
-  const { error } = await sb
-    .from('allowed_students')
-    .upsert(payload, { onConflict: 'sicil_no' });
-
-  if (error) {
-    return { ok: false, message: error.message };
+  const { data, error } = await sb.functions.invoke('provision-user', {
+    body: {
+      identity_type: identityType,
+      user_type: userType || (identityType === 'tc' ? 'civil' : 'corporate'),
+      identity: identity,
+      full_name: cleanName,
+      email: cleanEmail,
+      password: password,
+      rank: String(rank || '').trim(),
+      phone: String(phone || '').trim()
+    }
+  });
+  if (error) return { ok: false, message: error.message || 'Kullanıcı oluşturulamadı.' };
+  if (!data || data.ok === false || data.success === false) {
+    return { ok: false, message: data?.message || 'Kullanıcı oluşturulamadı.' };
   }
-
-  return { ok: true, sicilNo: cleanSicil };
+  return { ok: true, sicilNo: identity };
 }
 
 async function quickApproveIdentity(e) {
@@ -156,17 +155,16 @@ async function quickApproveIdentity(e) {
   const sicilNo = document.getElementById('app-sicil')?.value || '';
   const fullName = document.getElementById('app-fullname')?.value || '';
   const rank = document.getElementById('app-rank')?.value || '';
-
-  const res = await addOrApproveIdentityRecord({ sicilNo, fullName, rank });
-  if (!res.ok) {
-    showToast(res.message, true);
-    return;
-  }
-
+  const email = document.getElementById('app-email')?.value || '';
+  const password = document.getElementById('app-password')?.value || '';
+  const res = await addOrApproveIdentityRecord({ sicilNo, fullName, rank, email, password });
+  if (!res.ok) return showToast(res.message, true);
   document.getElementById('app-sicil').value = '';
   document.getElementById('app-fullname').value = '';
   document.getElementById('app-rank').value = '';
-  showToast(`${res.sicilNo} onaylanarak izin listesine eklendi.`);
+  document.getElementById('app-email').value = '';
+  document.getElementById('app-password').value = '';
+  showToast('Kullanıcı hesabı oluşturuldu ve giriş izni tanımlandı.');
   await loadAdminAllowlist();
 }
 
@@ -247,13 +245,15 @@ function renderAdminAllowlistBox() {
 
   mount.innerHTML = `
     <div class="space-y-4">
-      <form onsubmit="addSingleAllowedStudent(event)" class="grid grid-cols-1 md:grid-cols-4 gap-2.5 text-xs sm:text-sm">
+      <form onsubmit="addSingleAllowedStudent(event)" class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs sm:text-sm">
         <input id="allow-sicil" type="text" required placeholder="Sicil / T.C. No *"
           class="px-3.5 py-2.5 rounded-xl border border-slate-300 uppercase" />
         <input id="allow-fullname" type="text" required placeholder="Ad Soyad *"
           class="px-3.5 py-2.5 rounded-xl border border-slate-300" />
         <input id="allow-rank" type="text" placeholder="Rütbe / Unvan"
           class="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+        <input id="allow-email" type="email" required placeholder="E-posta *" class="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+        <input id="allow-password" type="password" required minlength="8" placeholder="İlk parola *" class="px-3.5 py-2.5 rounded-xl border border-slate-300" />
         <button type="submit" class="px-4 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold">
           Tekli Ekle
         </button>
@@ -261,10 +261,10 @@ function renderAdminAllowlistBox() {
 
       <div class="space-y-2 pt-2 border-t border-slate-100">
         <label class="block text-xs font-bold text-slate-700">
-          Toplu Ekleme (100+ Kişi — Her satıra 1 kişi: SİCİL_VEYA_TC - AD SOYAD - RÜTBE)
+          Toplu Ekleme (Her satır: KİMLİK | AD SOYAD | RÜTBE | E-POSTA | İLK PAROLA)
         </label>
         <textarea id="bulk-allowlist-text" rows="5"
-          placeholder="123456 - Ahmet Yılmaz - Uzman&#10;10000000146 - Ayşe Demir - Sivil"
+          placeholder="123456 | Ahmet Yılmaz | Uzman | ahmet@example.com | IlkParola123&#10;10000000146 | Ayşe Demir | Sivil | ayse@example.com | IlkParola456"
           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm"></textarea>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <button type="button" onclick="bulkAddAllowedStudents()"
@@ -290,8 +290,10 @@ async function addSingleAllowedStudent(e) {
   const sicilNo = document.getElementById('allow-sicil')?.value || '';
   const fullName = document.getElementById('allow-fullname')?.value || '';
   const rank = document.getElementById('allow-rank')?.value || '';
+  const email = document.getElementById('allow-email')?.value || '';
+  const password = document.getElementById('allow-password')?.value || '';
 
-  const res = await addOrApproveIdentityRecord({ sicilNo, fullName, rank });
+  const res = await addOrApproveIdentityRecord({ sicilNo, fullName, rank, email, password });
   if (!res.ok) {
     showToast(res.message, true);
     return;
@@ -300,7 +302,9 @@ async function addSingleAllowedStudent(e) {
   document.getElementById('allow-sicil').value = '';
   document.getElementById('allow-fullname').value = '';
   document.getElementById('allow-rank').value = '';
-  showToast('İzinli kaydı eklendi.');
+  document.getElementById('allow-email').value = '';
+  document.getElementById('allow-password').value = '';
+  showToast('Kullanıcı hesabı oluşturuldu ve giriş izni tanımlandı.');
   await loadAdminAllowlist();
 }
 
@@ -316,12 +320,14 @@ async function bulkAddAllowedStudents() {
   let failed = 0;
 
   for (const line of lines) {
-    const parts = line.split(/\s*(?:-|\||;|,|\t)\s*/).filter(Boolean);
+    const parts = line.split(/\s*(?:\||;|\t)\s*/).filter(Boolean);
     const sicilNo = parts[0] || '';
     const fullName = parts[1] || '';
-    const rank = parts.slice(2).join(' ') || '';
+    const rank = parts[2] || '';
+    const email = parts[3] || '';
+    const password = parts[4] || '';
 
-    const res = await addOrApproveIdentityRecord({ sicilNo, fullName, rank });
+    const res = await addOrApproveIdentityRecord({ sicilNo, fullName, rank, email, password });
     if (res.ok) added += 1;
     else failed += 1;
   }
@@ -336,7 +342,7 @@ async function loadAdminAllowlist() {
 
   const { data, error } = await sb
     .from('allowed_students')
-    .select('*')
+    .select('id,identity_type,identity_last4,user_type,full_name,rank,created_at,is_active')
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -365,7 +371,7 @@ async function loadAdminAllowlist() {
       <tbody class="divide-y divide-slate-200 bg-white">
         ${rows.map(r => `
           <tr>
-            <td class="p-2.5 font-bold">${escapeHtml(r.sicil_no)}</td>
+            <td class="p-2.5 font-bold">${escapeHtml((r.identity_type === 'tc' ? 'T.C.' : 'Sicil') + ' •••• ' + (r.identity_last4 || ''))}</td>
             <td class="p-2.5">${escapeHtml(r.full_name)}</td>
             <td class="p-2.5">${escapeHtml(r.rank || '-')}</td>
             <td class="p-2.5">${r.user_type === 'civil' ? 'Sivil' : 'Kurumsal'}</td>
@@ -428,12 +434,12 @@ function renderAdminNewCourseBox() {
         <input id="nc-cert-type" type="text" value="Eğitim Sertifikası" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
       </div>
       <div>
-        <label class="block text-xs font-bold text-slate-700 mb-1">Belge Resmi / Amblem URL</label>
-        <input id="nc-cert-img" type="url" placeholder="https://..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+        <label class="block text-xs font-bold text-slate-700 mb-1">Sertifika Geçerlilik Süresi (gün) *</label>
+        <input id="nc-validity-days" type="number" min="1" step="1" required placeholder="Örn: 365" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
       </div>
       <div>
         <label class="block text-xs font-bold text-slate-700 mb-1">Günlük Ders Limiti</label>
-        <input id="nc-daily-limit" type="number" min="1" value="5" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+        <input id="nc-daily-limit" type="number" min="1" value="2" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
       </div>
       <div>
         <label class="block text-xs font-bold text-slate-700 mb-1">Geçme Notu (%) &amp; Sınav Hakkı</label>
@@ -459,11 +465,6 @@ function renderAdminNewCourseBox() {
           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300"></textarea>
       </div>
       <div class="md:col-span-2">
-        <label class="block text-xs font-bold text-slate-700 mb-1">Eğitim Kaynakları (Doküman, Mevzuat, Bağlantı)</label>
-        <textarea id="nc-sources" rows="2" placeholder="Kaynak listesi..."
-          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300"></textarea>
-      </div>
-      <div class="md:col-span-2">
         <label class="block text-xs font-bold text-slate-700 mb-1">Eğitim Açıklaması *</label>
         <textarea id="nc-desc" rows="3" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300"></textarea>
       </div>
@@ -480,22 +481,28 @@ async function createCourseItem(e) {
   e.preventDefault();
   if (!sb) return;
 
+  const validityDays = Number(document.getElementById('nc-validity-days')?.value);
+  if (!Number.isInteger(validityDays) || validityDays < 1) {
+    showToast('Sertifika geçerlilik süresi en az 1 gün olmalıdır.', true);
+    return;
+  }
+
   const payload = {
     title: (document.getElementById('nc-title')?.value || '').trim(),
     category: document.getElementById('nc-category')?.value || 'Genel',
     audience_type: document.getElementById('nc-audience')?.value || 'all',
     cover_image_url: (document.getElementById('nc-cover')?.value || '').trim(),
     certificate_type: (document.getElementById('nc-cert-type')?.value || 'Eğitim Sertifikası').trim(),
-    cert_image_url: (document.getElementById('nc-cert-img')?.value || '').trim(),
-    daily_lesson_limit: Number(document.getElementById('nc-daily-limit')?.value || 5),
+    validity_days: validityDays,
+    daily_limit: Number(document.getElementById('nc-daily-limit')?.value || 2),
     passing_score: Number(document.getElementById('nc-pass-score')?.value || 70),
     max_attempts: Number(document.getElementById('nc-max-attempts')?.value || 3),
-    cert_title: (document.getElementById('nc-cert-title')?.value || '').trim(),
-    signer_name: (document.getElementById('nc-signer-name')?.value || '').trim(),
-    signer_title: (document.getElementById('nc-signer-title')?.value || '').trim(),
+    cert_main_title: (document.getElementById('nc-cert-title')?.value || '').trim(),
+    cert_signer_name: (document.getElementById('nc-signer-name')?.value || '').trim(),
+    cert_signer_title: (document.getElementById('nc-signer-title')?.value || '').trim(),
     cert_body_template: (document.getElementById('nc-cert-template')?.value || '').trim(),
-    source_materials: (document.getElementById('nc-sources')?.value || '').trim(),
-    description: (document.getElementById('nc-desc')?.value || '').trim()
+    description: (document.getElementById('nc-desc')?.value || '').trim(),
+    is_published: true
   };
 
   const { error } = await sb.from('courses').insert([payload]);
@@ -563,7 +570,8 @@ async function createLessonItem(e) {
     order_no: Number(document.getElementById('nl-order')?.value || 1),
     title: (document.getElementById('nl-title')?.value || '').trim(),
     video_url: (document.getElementById('nl-video')?.value || '').trim(),
-    content_text: (document.getElementById('nl-content')?.value || '').trim()
+    content_text: (document.getElementById('nl-content')?.value || '').trim(),
+    is_published: true
   };
 
   const { error } = await sb.from('lessons').insert([payload]);
@@ -644,13 +652,21 @@ async function createQuizQuestionItem(e) {
     option_a: (document.getElementById('nq-a')?.value || '').trim(),
     option_b: (document.getElementById('nq-b')?.value || '').trim(),
     option_c: (document.getElementById('nq-c')?.value || '').trim(),
-    option_d: (document.getElementById('nq-d')?.value || '').trim(),
-    correct_option: document.getElementById('nq-correct')?.value || 'A'
+    option_d: (document.getElementById('nq-d')?.value || '').trim()
   };
 
-  const { error } = await sb.from('quiz_questions').insert([payload]);
-  if (error) {
-    showToast('Soru eklenemedi: ' + error.message, true);
+  const { data: question, error } = await sb.from('quiz_questions').insert(payload).select('id').single();
+  if (error || !question) {
+    showToast('Soru eklenemedi: ' + (error?.message || 'Kayıt oluşturulamadı.'), true);
+    return;
+  }
+  const keyResult = await sb.from('quiz_answer_keys').insert({
+    question_id: question.id,
+    correct_option: document.getElementById('nq-correct')?.value || 'A'
+  });
+  if (keyResult.error) {
+    await sb.from('quiz_questions').delete().eq('id', question.id);
+    showToast('Cevap anahtarı kaydedilemedi: ' + keyResult.error.message, true);
     return;
   }
 
@@ -810,13 +826,16 @@ async function loadAdminManageDetails() {
           <label class="block text-xs font-bold text-slate-700 mb-1">Belge Türü &amp; Belge Görseli URL</label>
           <div class="grid grid-cols-2 gap-2">
             <input id="ec-cert-type" type="text" value="${escapeHtml(course.certificate_type || 'Eğitim Sertifikası')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white" />
-            <input id="ec-cert-img" type="url" value="${escapeHtml(course.cert_image_url || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white" />
           </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Sertifika Geçerlilik Süresi (gün) *</label>
+          <input id="ec-validity-days" type="number" min="1" step="1" required value="${Number(course.validity_days) || ''}" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white" />
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">Kota / Geçme Notu / Hak</label>
           <div class="grid grid-cols-3 gap-2">
-            <input id="ec-daily" type="number" min="1" value="${course.daily_lesson_limit || 5}" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white" />
+            <input id="ec-daily" type="number" min="1" value="${course.daily_limit || 2}" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white" />
             <input id="ec-pass" type="number" min="1" max="100" value="${course.passing_score || 70}" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white" />
             <input id="ec-attempts" type="number" min="1" value="${course.max_attempts || 3}" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white" />
           </div>
@@ -827,7 +846,6 @@ async function loadAdminManageDetails() {
         </div>
         <div class="md:col-span-2">
           <label class="block text-xs font-bold text-slate-700 mb-1">Kaynaklar</label>
-          <textarea id="ec-sources" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">${escapeHtml(course.source_materials || '')}</textarea>
         </div>
         <div class="md:col-span-2">
           <label class="block text-xs font-bold text-slate-700 mb-1">Açıklama</label>
@@ -847,9 +865,10 @@ async function loadAdminManageDetails() {
 
   if (!sb) return;
 
-  const [{ data: lessons }, { data: questions }] = await Promise.all([
+  const [{ data: lessons }, { data: questions }, { data: answerKeys }] = await Promise.all([
     sb.from('lessons').select('*').eq('course_id', course.id).order('order_no', { ascending: true }),
-    sb.from('quiz_questions').select('*').eq('course_id', course.id).order('created_at', { ascending: true })
+    sb.from('quiz_questions').select('id,course_id,question_text,option_a,option_b,option_c,option_d').eq('course_id', course.id).order('created_at', { ascending: true }),
+    sb.from('quiz_answer_keys').select('question_id,correct_option')
   ]);
 
   if (lessonsBox) {
@@ -866,9 +885,10 @@ async function loadAdminManageDetails() {
 
   if (questionsBox) {
     const qRows = questions || [];
+    const answerMap = Object.fromEntries((answerKeys || []).map(k => [k.question_id, k.correct_option]));
     questionsBox.innerHTML = qRows.length ? qRows.map((q, idx) => `
       <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-        <div class="truncate"><strong>S${idx + 1}:</strong> ${escapeHtml(q.question_text)} <span class="font-bold text-emerald-800">(${escapeHtml(q.correct_option)})</span></div>
+        <div class="truncate"><strong>S${idx + 1}:</strong> ${escapeHtml(q.question_text)} <span class="font-bold text-emerald-800">(${escapeHtml(answerMap[q.id] || '—')})</span></div>
         <button type="button" onclick="deleteQuizQuestionItem('${q.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold shrink-0">
           Sil
         </button>
@@ -881,18 +901,23 @@ async function saveEditedCourseItem(e, courseId) {
   e.preventDefault();
   if (!sb || !courseId) return;
 
+  const validityDays = Number(document.getElementById('ec-validity-days')?.value);
+  if (!Number.isInteger(validityDays) || validityDays < 1) {
+    showToast('Sertifika geçerlilik süresi en az 1 gün olmalıdır.', true);
+    return;
+  }
+
   const payload = {
     title: (document.getElementById('ec-title')?.value || '').trim(),
     category: document.getElementById('ec-category')?.value || 'Genel',
     audience_type: document.getElementById('ec-audience')?.value || 'all',
     cover_image_url: (document.getElementById('ec-cover')?.value || '').trim(),
     certificate_type: (document.getElementById('ec-cert-type')?.value || 'Eğitim Sertifikası').trim(),
-    cert_image_url: (document.getElementById('ec-cert-img')?.value || '').trim(),
-    daily_lesson_limit: Number(document.getElementById('ec-daily')?.value || 5),
+    validity_days: validityDays,
+    daily_limit: Number(document.getElementById('ec-daily')?.value || 2),
     passing_score: Number(document.getElementById('ec-pass')?.value || 70),
     max_attempts: Number(document.getElementById('ec-attempts')?.value || 3),
     cert_body_template: (document.getElementById('ec-cert-template')?.value || '').trim(),
-    source_materials: (document.getElementById('ec-sources')?.value || '').trim(),
     description: (document.getElementById('ec-desc')?.value || '').trim()
   };
 
@@ -1076,10 +1101,11 @@ async function createFeaturedItem(e) {
     image_url: (document.getElementById('ft-image')?.value || '').trim(),
     target_url: (document.getElementById('ft-url')?.value || '').trim(),
     description: (document.getElementById('ft-desc')?.value || '').trim(),
-    sort_order: (featuredItems.length || 0) + 1
+    sort_order: (featuredItems.length || 0) + 1,
+    is_active: true
   };
 
-  const { error } = await sb.from('featured_items').insert([payload]);
+  const { error } = await sb.from('highlights').insert([payload]);
   if (error) {
     showToast('Öne çıkan içerik eklenemedi: ' + error.message, true);
     return;
@@ -1093,7 +1119,7 @@ async function createFeaturedItem(e) {
 
 async function deleteFeaturedItem(id) {
   if (!sb || !id) return;
-  const { error } = await sb.from('featured_items').delete().eq('id', id);
+  const { error } = await sb.from('highlights').delete().eq('id', id);
   if (error) {
     showToast('Öne çıkan içerik silinemedi: ' + error.message, true);
     return;

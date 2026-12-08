@@ -70,7 +70,7 @@ function mountContactTabClone() {
 
   mount.innerHTML = `
     <p class="text-xs text-slate-600 mb-3">
-      Başvuru ve sorularınız doğrudan Telegram hattına ve yönetici paneline iletilir.
+      Başvuru ve sorularınız güvenli şekilde kaydedilir ve yönetici panelindeki destek kutusuna düşer.
     </p>
     <button type="button" onclick="navigateView('home'); setTimeout(() => document.getElementById('home-contact-section')?.scrollIntoView({ behavior: 'smooth' }), 100);"
       class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">
@@ -104,7 +104,7 @@ async function loadCategories() {
 
 async function loadCourses() {
   if (!sb) return;
-  const { data } = await sb.from('courses').select('*').order('created_at', { ascending: false });
+  const { data } = await sb.from('courses').select('*').eq('is_published', true).order('created_at', { ascending: false });
   courses = data || [];
   if (typeof renderCoursesGrid === 'function') renderCoursesGrid();
 }
@@ -118,7 +118,7 @@ async function loadFaqs() {
 
 async function loadFeaturedItems() {
   if (!sb) return;
-  const { data } = await sb.from('featured_items').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: false });
+  const { data } = await sb.from('highlights').select('*').eq('is_active', true).order('sort_order', { ascending: true }).order('created_at', { ascending: false });
   featuredItems = data || [];
   if (typeof renderFeaturedSection === 'function') renderFeaturedSection();
 }
@@ -142,6 +142,9 @@ async function initApp() {
   initSupabaseClient();
   loadYouTubeIframeSdk();
 
+  if (typeof restoreAuthSession === 'function') {
+    await restoreAuthSession();
+  }
   if (typeof renderStudentSessionUI === 'function') {
     renderStudentSessionUI();
   }

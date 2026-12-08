@@ -197,55 +197,46 @@ async function loadSupportMessages() {
   }
 
   box.innerHTML = rows.map(msg => {
-    const isApproved = msg.status === 'Onaylandı';
+    const status = msg.status || 'Bekliyor';
+    const statusLabels = {
+      Bekliyor: 'Bekliyor',
+      Inceleniyor: 'İnceleniyor',
+      Onaylandi: 'Onaylandı',
+      Reddedildi: 'Reddedildi',
+      Cevaplandi: 'Cevaplandı'
+    };
     return `
       <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50 space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="font-extrabold text-slate-900">
-            ${escapeHtml(msg.full_name)} (${escapeHtml(msg.sicil_no)})
-            ${msg.rank ? `<span class="text-slate-600 font-semibold">• ${escapeHtml(msg.rank)}</span>` : ''}
-          </div>
+          <div class="font-extrabold text-slate-900">${escapeHtml(msg.full_name || 'İsimsiz başvuru')}</div>
           <div class="flex items-center gap-2 text-xs">
-            <span class="px-2.5 py-0.5 rounded-full font-bold bg-blue-100 text-blue-900">${escapeHtml(msg.request_type || 'Başvuru')}</span>
-            <span class="px-2.5 py-0.5 rounded-full font-bold ${isApproved ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'}">
-              ${escapeHtml(msg.status || 'Beklemede')}
-            </span>
+            <span class="px-2.5 py-0.5 rounded-full font-bold bg-blue-100 text-blue-900">${escapeHtml(msg.topic || 'Genel')}</span>
+            <span class="px-2.5 py-0.5 rounded-full font-bold bg-amber-100 text-amber-900">${escapeHtml(statusLabels[status] || status)}</span>
           </div>
         </div>
-        <div class="text-xs text-slate-600">
-          Birim: ${escapeHtml(msg.unit || '-')} • İletişim: ${escapeHtml(msg.email || '-')} / ${escapeHtml(msg.phone || '-')} • Tarih: ${escapeHtml(formatDateTR(msg.created_at))}
-        </div>
+        <div class="text-xs text-slate-600">İletişim: ${escapeHtml(msg.email || '-')} / ${escapeHtml(msg.phone || '-')} • Tarih: ${escapeHtml(formatDateTR(msg.created_at))}</div>
         <div class="p-3 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 whitespace-pre-line">${escapeHtml(msg.message)}</div>
         <div class="flex flex-wrap justify-end gap-2">
-          <button type="button"
-            onclick="approveSupportRequestToAllowlist('${msg.id}', '${escapeJs(msg.sicil_no)}', '${escapeJs(msg.full_name)}', '${escapeJs(msg.rank || '')}', '${escapeJs(msg.email || '')}', '${escapeJs(msg.phone || '')}')"
-            class="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">
-            Onayla ve İzin Listesine Ekle
-          </button>
-          <button type="button" onclick="deleteSupportMessage('${msg.id}')"
-            class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">
-            Sil
-          </button>
+          <select aria-label="Başvuru durumu" onchange="updateSupportMessageStatus('${msg.id}', this.value)" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs">
+            <option value="Bekliyor" ${status === 'Bekliyor' ? 'selected' : ''}>Bekliyor</option>
+            <option value="Inceleniyor" ${status === 'Inceleniyor' ? 'selected' : ''}>İnceleniyor</option>
+            <option value="Onaylandi" ${status === 'Onaylandi' ? 'selected' : ''}>Onaylandı</option>
+            <option value="Reddedildi" ${status === 'Reddedildi' ? 'selected' : ''}>Reddedildi</option>
+            <option value="Cevaplandi" ${status === 'Cevaplandi' ? 'selected' : ''}>Cevaplandı</option>
+          </select>
+          <button type="button" onclick="deleteSupportMessage('${msg.id}')" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">Sil</button>
         </div>
-      </div>
-    `;
+      </div>`;
   }).join('');
 }
 
-async function approveSupportRequestToAllowlist(msgId, sicilNo, fullName, rank, email, phone) {
-  const res = await addOrApproveIdentityRecord({ sicilNo, fullName, rank, email, phone });
-  if (!res.ok) {
-    showToast(res.message, true);
-    return;
-  }
-
-  if (sb && msgId) {
-    await sb.from('support_messages').update({ status: 'Onaylandı' }).eq('id', msgId);
-  }
-
-  showToast(`${res.sicilNo} onaylandı ve izin listesine eklendi.`);
+async function updateSupportMessageStatus(messageId, status) {
+  const allowed = ['Bekliyor', 'Inceleniyor', 'Onaylandi', 'Reddedildi', 'Cevaplandi'];
+  if (!sb || !messageId || !allowed.includes(status)) return;
+  const { error } = await sb.from('support_messages').update({ status }).eq('id', messageId);
+  if (error) return showToast('Başvuru durumu güncellenemedi: ' + error.message, true);
+  showToast('Başvuru durumu güncellendi.');
   await loadSupportMessages();
-  if (typeof loadAdminAllowlist === 'function') await loadAdminAllowlist();
 }
 
 async function deleteSupportMessage(id) {
@@ -315,23 +306,60 @@ function renderAdminTrackingBox() {
 async function loadAdminTracking() {
   const wrap = document.getElementById('trk-table-wrap');
   if (!wrap || !sb) return;
-
-  const [{ data: progData, error }, { data: certData }] = await Promise.all([
-    sb.from('user_progress').select('*').order('started_at', { ascending: true }),
-    sb.from('certificates').select('*')
+  wrap.textContent = 'Yükleniyor…';
+  const [enrollments, profiles, completions, attempts, certificates] = await Promise.all([
+    sb.from('enrollments').select('*'),
+    sb.from('profiles').select('id,full_name,rank,identity_type,identity_last4'),
+    sb.from('lesson_completions').select('user_id,course_id,lesson_id,completed_at'),
+    sb.from('quiz_attempts').select('user_id,course_id,score,passed,attempt_no,completed_at').order('completed_at', { ascending: false }),
+    sb.from('certificates').select('id,user_id,course_id,status,end_date,certificate_no')
   ]);
-
-  if (error) {
-    wrap.innerHTML = `<div class="text-rose-700">${escapeHtml(error.message)}</div>`;
+  const failed = [enrollments, profiles, completions, attempts, certificates].find(x => x.error);
+  if (failed) {
+    wrap.innerHTML = '<div class="text-rose-700">' + escapeHtml(failed.error.message) + '</div>';
     return;
   }
-
-  trackingAllRows = progData || [];
-  trackingCertMap = {};
-  (certData || []).forEach(cert => {
-    trackingCertMap[`${cert.sicil_no}__${cert.course_id}`] = cert;
+  const profileMap = Object.fromEntries((profiles.data || []).map(p => [p.id, p]));
+  const rowMap = new Map();
+  const ensureRow = (userId, courseId, startedAt) => {
+    const key = userId + '__' + courseId;
+    if (!rowMap.has(key)) {
+      const p = profileMap[userId] || {};
+      const suffix = p.identity_last4 ? '•••• ' + p.identity_last4 : '';
+      rowMap.set(key, {
+        id: key, user_id: userId, course_id: courseId,
+        full_name: p.full_name || '', rank: p.rank || '',
+        sicil_no: (p.identity_type === 'tc' ? 'T.C.' : 'Sicil') + (suffix ? ' ' + suffix : ''),
+        started_at: startedAt || null, completed_lessons: [],
+        passed: false, last_score: null
+      });
+    } else if (startedAt && (!rowMap.get(key).started_at || startedAt < rowMap.get(key).started_at)) {
+      rowMap.get(key).started_at = startedAt;
+    }
+    return rowMap.get(key);
+  };
+  (enrollments.data || []).forEach(x => ensureRow(x.user_id, x.course_id, x.enrolled_at || x.created_at));
+  (completions.data || []).forEach(x => {
+    const row = ensureRow(x.user_id, x.course_id, x.completed_at);
+    if (!row.completed_lessons.includes(x.lesson_id)) row.completed_lessons.push(x.lesson_id);
   });
-
+  (attempts.data || []).forEach(x => {
+    const row = ensureRow(x.user_id, x.course_id, x.completed_at);
+    if (!row._attemptSeen) {
+      row.passed = Boolean(x.passed);
+      row.last_score = x.score;
+      row.attempt_no = x.attempt_no;
+      row._attemptSeen = true;
+    }
+  });
+  trackingAllRows = Array.from(rowMap.values()).map(row => {
+    delete row._attemptSeen;
+    return row;
+  });
+  trackingCertMap = {};
+  (certificates.data || []).forEach(cert => {
+    trackingCertMap[cert.user_id + '__' + cert.course_id] = cert;
+  });
   applyTrackingFilters(1);
 }
 
@@ -422,7 +450,7 @@ function renderTrackingBatchTable() {
         ${pageRows.map((row, idx) => {
           const globalNo = startIdx + idx + 1;
           const completedCount = Array.isArray(row.completed_lessons) ? row.completed_lessons.length : 0;
-          const cert = trackingCertMap[`${row.sicil_no}__${row.course_id}`];
+          const cert = trackingCertMap[`${row.user_id}__${row.course_id}`];
           const statusLabel = row.passed
             ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-bold">Tamamladı (%${row.last_score ?? '-'})</span>`
             : completedCount === 0
@@ -439,14 +467,14 @@ function renderTrackingBatchTable() {
               <td class="p-2.5">${escapeHtml(formatDateTR(row.started_at || row.updated_at))}</td>
               <td class="p-2.5">${statusLabel}</td>
               <td class="p-2.5 text-right space-x-1">
-                <button type="button" onclick="resetParticipantAttempts('${row.id}')"
+                <button type="button" onclick="resetParticipantAttempts('${row.user_id}', '${row.course_id}')"
                   class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold">
                   Hak Sıfırla
                 </button>
                 ${cert ? `
-                  <button type="button" onclick="toggleCertificateValidity('${cert.id}', ${cert.is_valid === false ? 'true' : 'false'})"
-                    class="px-2 py-1 rounded-lg ${cert.is_valid === false ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'} font-bold">
-                    ${cert.is_valid === false ? 'Belgeyi Aktif Et' : 'Belgeyi İptal Et'}
+                  <button type="button" onclick="toggleCertificateValidity('${cert.id}', ${cert.status === 'revoked' ? 'true' : 'false'})"
+                    class="px-2 py-1 rounded-lg ${cert.status === 'revoked' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'} font-bold">
+                    ${cert.status === 'revoked' ? 'Belgeyi Aktif Et' : 'Belgeyi İptal Et'}
                   </button>
                 ` : ''}
               </td>
@@ -458,18 +486,15 @@ function renderTrackingBatchTable() {
   `;
 }
 
-async function resetParticipantAttempts(progressId) {
-  if (!sb || !progressId) return;
-  const { error } = await sb
-    .from('user_progress')
-    .update({ attempts_used: 0, updated_at: new Date().toISOString() })
-    .eq('id', progressId);
-
+async function resetParticipantAttempts(userId, courseId) {
+  if (!sb || !userId || !courseId) return;
+  const { error } = await sb.from('quiz_attempts').delete()
+    .eq('user_id', userId).eq('course_id', courseId);
   if (error) {
     showToast('Sınav hakkı sıfırlanamadı: ' + error.message, true);
     return;
   }
-  showToast('Katılımcının sınav hakkı sıfırlandı.');
+  showToast('Katılımcının sınav hakları sıfırlandı.');
   await loadAdminTracking();
 }
 
@@ -477,7 +502,7 @@ async function toggleCertificateValidity(certId, makeValid) {
   if (!sb || !certId) return;
   const { error } = await sb
     .from('certificates')
-    .update({ is_valid: Boolean(makeValid) })
+    .update({ status: makeValid ? 'valid' : 'revoked', revoked_at: makeValid ? null : new Date().toISOString(), revoke_reason: makeValid ? null : 'Yönetici tarafından iptal edildi' })
     .eq('id', certId);
 
   if (error) {
