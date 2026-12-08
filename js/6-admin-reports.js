@@ -312,7 +312,7 @@ async function loadAdminTracking() {
     sb.from('profiles').select('id,full_name,rank,identity_type,identity_last4'),
     sb.from('lesson_completions').select('user_id,course_id,lesson_id,completed_at'),
     sb.from('quiz_attempts').select('user_id,course_id,score,passed,attempt_no,completed_at').order('completed_at', { ascending: false }),
-    sb.from('certificates').select('id,user_id,course_id,is_valid,cert_no')
+    sb.from('certificates').select('id,user_id,course_id,status,end_date,certificate_no')
   ]);
   const failed = [enrollments, profiles, completions, attempts, certificates].find(x => x.error);
   if (failed) {
@@ -472,7 +472,7 @@ function renderTrackingBatchTable() {
                   Hak Sıfırla
                 </button>
                 ${cert ? `
-                  <button type="button" onclick="toggleCertificateValidity('${cert.id}', ${cert.is_valid === false ? 'true' : 'false'})"
+                  <button type="button" onclick="toggleCertificateValidity('${cert.id}', ${cert.status !== 'valid' || (cert.end_date && cert.end_date < todayISO()) ? 'true' : 'false'})"
                     class="px-2 py-1 rounded-lg ${cert.is_valid === false ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'} font-bold">
                     ${cert.is_valid === false ? 'Belgeyi Aktif Et' : 'Belgeyi İptal Et'}
                   </button>
@@ -502,7 +502,7 @@ async function toggleCertificateValidity(certId, makeValid) {
   if (!sb || !certId) return;
   const { error } = await sb
     .from('certificates')
-    .update({ is_valid: Boolean(makeValid) })
+    .update({ status: makeValid ? 'valid' : 'revoked', revoked_at: makeValid ? null : new Date().toISOString(), revoke_reason: makeValid ? null : 'Yönetici tarafından iptal edildi' })
     .eq('id', certId);
 
   if (error) {
