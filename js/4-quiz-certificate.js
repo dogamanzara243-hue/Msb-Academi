@@ -309,10 +309,7 @@ function openCertificateModal(cert, courseObj = null) {
       <div class="cert-sheet space-y-6">
         <div class="flex flex-wrap items-start justify-between gap-4 border-b border-stone-400/50 pb-4">
           <div class="flex items-center gap-3">
-            ${cObj.cert_image_url
-              ? `<img src="${escapeHtml(cObj.cert_image_url)}" alt="Belge Görseli" class="w-16 h-16 object-contain rounded border border-stone-400/50 bg-white/70 p-1" />`
-              : `<div class="w-12 h-12 rounded-full border-2 border-stone-600 flex items-center justify-center font-extrabold text-sm">MSB</div>`
-            }
+            <div class="w-12 h-12 rounded-full border-2 border-stone-600 flex items-center justify-center font-extrabold text-sm">MSB</div>
             <div>
               <div class="text-xs font-extrabold uppercase tracking-wider text-stone-700">${escapeHtml(cObj.cert_header || 'Msb-Academi')}</div>
               <div class="text-[11px] font-semibold text-stone-600">${escapeHtml(cObj.cert_subheader || 'EĞİTİM VE BELGELENDİRME MERKEZİ')}</div>
