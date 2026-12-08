@@ -32,10 +32,12 @@ begin
 
   select count(*) into v_required_count
   from public.lessons l
-  where l.course_id = p_course_id and l.is_published = true;
+  where l.course_id = p_course_id and l.is_published = true and l.is_required = true;
   select count(distinct lc.lesson_id) into v_completed_count
   from public.lesson_completions lc
-  where lc.user_id = v_user_id and lc.course_id = p_course_id;
+  join public.lessons l on l.id = lc.lesson_id
+  where lc.user_id = v_user_id and lc.course_id = p_course_id
+    and l.is_published = true and l.is_required = true;
   if v_required_count = 0 or v_completed_count < v_required_count then
     raise exception 'all_lessons_must_be_completed';
   end if;
@@ -77,9 +79,9 @@ begin
   v_passed := v_score >= coalesce(v_passing_score, 70);
 
   insert into public.quiz_attempts
-    (user_id, course_id, score, passed, attempt_no, completed_at)
+    (user_id, course_id, score, passed, answers, attempt_no, completed_at)
   values
-    (v_user_id, p_course_id, v_score, v_passed, v_attempt_no, v_completed_at);
+    (v_user_id, p_course_id, v_score, v_passed, p_answers, v_attempt_no, v_completed_at);
 
   return jsonb_build_object(
     'ok', true, 'score', v_score, 'passed', v_passed,
