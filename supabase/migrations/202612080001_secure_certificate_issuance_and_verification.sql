@@ -1,5 +1,33 @@
 -- Secure certificate issuance and narrowly scoped public QR verification.
 -- The browser never inserts certificate records and public verification never exposes user IDs or identity data.
+-- A course must have a positive, explicitly configured certificate validity period.
+
+do $migration$
+begin
+  if exists (
+    select 1 from public.courses
+    where validity_days is null or validity_days < 1
+  ) then
+    raise exception 'courses_validity_days_must_be_set_before_migration';
+  end if;
+end;
+$migration$;
+
+alter table public.courses
+  alter column validity_days set not null;
+
+do $constraint$
+begin
+  if not exists (
+    select 1 from pg_catalog.pg_constraint
+    where conname = 'courses_validity_days_positive'
+      and conrelid = 'public.courses'::regclass
+  ) then
+    alter table public.courses
+      add constraint courses_validity_days_positive check (validity_days >= 1);
+  end if;
+end;
+$constraint$;
 
 create or replace function public.issue_course_certificate(p_course_id uuid)
 returns jsonb
@@ -30,6 +58,9 @@ begin
     and public.can_access_course(c.id);
   if not found then
     raise exception 'course_not_accessible';
+  end if;
+  if v_course.validity_days is null or v_course.validity_days < 1 then
+    raise exception 'course_validity_days_required';
   end if;
 
   perform pg_catalog.pg_advisory_xact_lock(
@@ -81,13 +112,8 @@ begin
     raise exception 'active_profile_required';
   end if;
 
-  if v_course.validity_days is not null and v_course.validity_days > 0 then
-    v_end_date := v_start_date + v_course.validity_days;
-    v_validity_period := v_course.validity_days::text || ' gün';
-  else
-    v_end_date := date '9999-12-31';
-    v_validity_period := 'Süresiz';
-  end if;
+  v_end_date := v_start_date + v_course.validity_days;
+  v_validity_period := v_course.validity_days::text || ' gün';
 
   v_certificate_no := 'MSB-' || pg_catalog.to_char(v_start_date, 'YYYY')
     || '-' || pg_catalog.upper(pg_catalog.substr(pg_catalog.replace(gen_random_uuid()::text, '-', ''), 1, 10));
