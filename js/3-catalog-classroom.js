@@ -347,6 +347,10 @@ function renderLessonVideoBox(lesson, isAlreadyCompleted) {
         <div class="relative aspect-video rounded-2xl overflow-hidden bg-slate-950 border border-slate-200">
           <div id="yt-player-host" class="w-full h-full"></div>
         </div>
+        <button type="button" onclick="restartLessonVideo()"
+          class="px-4 py-2 rounded-xl border border-blue-200 bg-blue-50 text-blue-900 hover:bg-blue-100 text-xs font-bold">
+          <i class="fa-solid fa-rotate-left mr-1"></i>Videoyu Tekrar İzle
+        </button>
       </div>
     `;
 
@@ -376,7 +380,10 @@ function renderLessonVideoBox(lesson, isAlreadyCompleted) {
                 }, 700);
               }
             } else if (ev.data === window.YT.PlayerState.ENDED) {
-              clearVideoGuards();
+              if (videoGuardInterval) {
+                clearInterval(videoGuardInterval);
+                videoGuardInterval = null;
+              }
               currentLessonVideoCompleted = true;
               const stEl = document.getElementById('video-watch-state');
               if (stEl) {
@@ -410,6 +417,10 @@ function renderLessonVideoBox(lesson, isAlreadyCompleted) {
       </div>
       <video id="html5-lesson-video" src="${escapeHtml(rawUrl)}" controls controlsList="nodownload"
         class="w-full max-h-[420px] rounded-2xl bg-slate-950 border border-slate-200"></video>
+      <button type="button" onclick="restartLessonVideo()"
+        class="px-4 py-2 rounded-xl border border-blue-200 bg-blue-50 text-blue-900 hover:bg-blue-100 text-xs font-bold">
+        <i class="fa-solid fa-rotate-left mr-1"></i>Videoyu Tekrar İzle
+      </button>
     </div>
   `;
 
@@ -427,6 +438,10 @@ function renderLessonVideoBox(lesson, isAlreadyCompleted) {
       }
     });
     vid.addEventListener('ended', () => {
+      if (videoGuardInterval) {
+        clearInterval(videoGuardInterval);
+        videoGuardInterval = null;
+      }
       currentLessonVideoCompleted = true;
       const stEl = document.getElementById('video-watch-state');
       if (stEl) {
@@ -436,6 +451,32 @@ function renderLessonVideoBox(lesson, isAlreadyCompleted) {
       updateLessonActionButtons();
       completeCurrentLesson(true);
     });
+  }
+}
+
+function restartLessonVideo() {
+  // Tekrar oynatma yalnızca oynatma konumunu sıfırlar; tamamlanma kaydına dokunmaz.
+  if (ytPlayerInstance && typeof ytPlayerInstance.seekTo === 'function') {
+    try {
+      ytPlayerInstance.seekTo(0, true);
+      ytPlayerInstance.playVideo?.();
+      return;
+    } catch (error) {
+      console.warn('YouTube video yeniden başlatılamadı:', error);
+    }
+  }
+
+  const vid = document.getElementById('html5-lesson-video');
+  if (vid) {
+    try {
+      vid.currentTime = 0;
+      const playPromise = vid.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => showToast('Videoyu başlatmak için oynat düğmesine dokunun.', true));
+      }
+    } catch (error) {
+      showToast('Video yeniden başlatılamadı. Lütfen tekrar deneyin.', true);
+    }
   }
 }
 
